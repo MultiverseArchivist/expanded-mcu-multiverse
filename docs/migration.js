@@ -268,7 +268,45 @@
     return true;
   }
 
+  // Resolve the earliest unfinished entry after progress has been transferred.
+  function setOpeningPositions(target) {
+    for (const name of sheets) {
+      const parsed = target.docs.get(name);
+      if (!parsed) continue;
+      const entries = [...target.index.values()].filter(e => e.location.sheet === name)
+        .sort((a,b) => Number(a.row.getAttribute("r")) - Number(b.row.getAttribute("r")));
+      const entry = entries.find(e => {
+        const status = children(e.row, "c").find(c => columnOf(c) === e.columns.status);
+        if (!status) return true;
+        const value = status.getAttribute("t") === "inlineStr" ? richText(child(status,"is")) : text(child(status,"v"));
+        // A shared-string status is unchanged from the loaded target; transferred values are inline strings.
+        const resolved = status.getAttribute("t") === "s" ? e.values.status?.data ?? "" : value;
+        return normal(resolved) !== "completed";
+      });
+      const row = entry?.row.getAttribute("r") ?? "2";
+      const view = child(child(parsed.doc.documentElement,"sheetViews"),"sheetView");
+      if (!view) continue;
+      const pane = child(view,"pane");
+      if (pane && ["frozen","frozenSplit"].includes(pane.getAttribute("state"))) {
+        pane.setAttribute("topLeftCell", "C"+row);
+        for (const sel of children(view,"selection")) {
+          const side = sel.getAttribute("pane");
+          if (!["bottomLeft","bottomRight"].includes(side)) continue;
+          const cell = (side === "bottomLeft" ? "A" : "C")+row;
+          sel.setAttribute("activeCell",cell); sel.setAttribute("sqref",cell); sel.setAttribute("activeCellId","0");
+        }
+      } else {
+        view.setAttribute("topLeftCell","A"+row);
+        for (const sel of children(view,"selection")) {
+          sel.setAttribute("activeCell","A"+row); sel.setAttribute("sqref","A"+row); sel.setAttribute("activeCellId","0");
+        }
+      }
+      target.changed.add(name);
+    }
+  }
+
   async function writeWorkbook(target) {
+    setOpeningPositions(target);
     const serialize = (doc) => new XMLSerializer().serializeToString(doc);
     const root = target.workbook.documentElement;
     let calc = child(root, "calcPr");

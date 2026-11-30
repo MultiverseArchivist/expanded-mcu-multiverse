@@ -1,12 +1,14 @@
 # Expanded MCU Multiverse
 
-**Community Edition v3.0.0** · Maintained by **The Multiverse Archivist**
+**Community Edition v3.1.0** · Maintained by **The Multiverse Archivist**
 
 [Project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/) · [GitHub repository](https://github.com/MultiverseArchivist/expanded-mcu-multiverse) · [GitHub Issues](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues)
 
 *A release-order marathon tracker for anyone looking to rediscover everything connected to the Marvel Cinematic Universe.*
 
 Free to download. Free to use. Built by a Marvel fan, for Marvel fans.
+
+**Community Edition v3.1.0** — content baseline accepted 30 November 2026.
 
 ## How It All Started
 
@@ -70,17 +72,18 @@ This started as my personal marathon. Now, I'd like to share it with anyone who 
 
 ## What's Included?
 
-The inaugural Community Edition contains:
+Community Edition v3.1.0 contains:
 
 | Category | Entries |
 |---|---:|
-| Main continuity checklist | 730 |
-| Optional and excluded content | 113 |
-| Documentaries and extras | 122 |
-| Total released content | 965 |
-| Announced future projects | 20 |
+| Main continuity checklist | 731 |
+| Optional and excluded content | 114 |
+| Documentaries and extras | 145 |
+| Total released content | 990 |
+| Announced future projects | 22 |
+| Total tracked entries (released and future) | 1,012 |
 
-The Main checklist contains over 550 estimated hours of viewing and reading.
+The Main checklist contains approximately 556.25 estimated hours of viewing and reading, excluding entries with unknown runtime.
 
 This isn't just a list of movies. It includes:
 
@@ -159,17 +162,21 @@ Your workbook is processed locally within your browser. It is not uploaded to a 
 
 The updater preserves your original input files and generates a separate upgraded workbook.
 
-An offline Python migration utility is also included for users who prefer that approach. See the [offline upgrade guide](docs/offline/UPGRADE.md) for instructions.
+An offline Python migration utility is also included for users who prefer that approach. See the [offline upgrade guide](UPGRADE.md) for instructions.
 
 Supported personal progress includes completion statuses, dates and ratings. Official inventory information comes from the newer workbook. Custom changes to planning estimates and official source links may require manual review.
 
 Always retain a backup of your existing workbook until you have verified the upgraded copy.
 
+## Navigation in v3.1.0
+
+The Dashboard and Marathon Hub open at A1. Fresh released-content checklists open at the first unfinished entry, and the updated migration engines select the earliest unfinished entry on each checklist after transferring progress. If every entry on a checklist is complete, the upgrader selects its first data row. Version History opens at the latest version. Checklist cells use vertical centering, with wrapping and spacing for readability.
+
 ## Compatibility
 
 The tracker is distributed as a macro-free XLSX workbook.
 
-The workbook and migration utilities have been tested using LibreOffice Calc. The browser updater has also been successfully tested in Firefox and Microsoft Edge, with migrated workbooks opened and recalculated in desktop Microsoft Excel.
+The v3.1.0 release candidate passed structural and privacy checks, local Python and Chromium migration regression tests, maintainer acceptance in Microsoft Excel and LibreOffice Calc, and staged browser acceptance including physical Android mobile testing. Compatibility with every application, version and device is not established.
 
 Comprehensive compatibility with every Excel version and spreadsheet application has not been established.
 
@@ -240,7 +247,7 @@ I have no issue with people using the information gathered throughout this proje
 
 All I ask is that you respect the applicable rights, give credit where it's due, and don't simply take this workbook and turn around and sell it.
 
-© 2026 The Multiverse Archivist. My original, licensable workbook contributions and project documentation are licensed under [CC BY-NC-SA 4.0](docs/licenses/CC-BY-NC-SA-4.0.txt). The original website source and Python and JavaScript migration utilities are licensed under [MIT](docs/licenses/MIT.txt). See [Licensing and attribution](LICENSING.md) for the full scope and credits.
+© 2026 The Multiverse Archivist. My original, licensable workbook contributions and project documentation are licensed under [CC BY-NC-SA 4.0](licenses/CC-BY-NC-SA-4.0.txt). The original website source and Python and JavaScript migration utilities are licensed under [MIT](licenses/MIT.txt). See [Licensing and attribution](LICENSING.md) for the full scope and credits.
 
 Third-party software dependencies retain their respective licenses.
 
@@ -261,7 +268,3 @@ The tracker is provided without guarantees of completeness, accuracy or compatib
 Thanks for checking out the project. I hope you enjoy rediscovering Marvel as much as I've enjoyed putting this together.
 
 **Happy marathoning!**
-
-## Website repository
-
-The static site lives in `docs/`. It includes the local browser upgrader and the current Community downloads. For a local review or a GitHub Pages deployment, see [Deployment](DEPLOYMENT.md). To refresh the workbook and manifest, see [Release maintenance](RELEASE_MAINTENANCE.md). The bundled JSZip license is in `docs/vendor/`.

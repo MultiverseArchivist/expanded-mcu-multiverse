@@ -190,7 +190,40 @@ class Workbook:
                 continue
             self.index[pid] = entry
 
+    def set_opening_positions(self):
+        # Read the actual post-transfer cell, not the pre-migration snapshot.
+        for name in SHEETS:
+            doc = self.docs[name]
+            entries = sorted((e for e in self.index.values() if e.sheet == name),
+                             key=lambda e: int(e.row.getAttribute('r')))
+            def unfinished(e):
+                col = e.columns.get('status')
+                c = next((c for c in children(e.row, 'c') if c.getAttribute('r') == col + e.row.getAttribute('r')), None) if col else None
+                return c is None or normal(self.parse(c).data) != 'completed'
+            entry = next((e for e in entries if unfinished(e)), None)
+            row = entry.row.getAttribute('r') if entry else '2'
+            view = child(child(doc.documentElement, 'sheetViews'), 'sheetView')
+            if view is None:
+                continue
+            pane = child(view, 'pane')
+            if pane is not None and pane.getAttribute('state') in ('frozen', 'frozenSplit'):
+                pane.setAttribute('topLeftCell', 'C' + row)
+                for selection in children(view, 'selection'):
+                    side = selection.getAttribute('pane')
+                    if side in ('bottomLeft', 'bottomRight'):
+                        cell = ('A' if side == 'bottomLeft' else 'C') + row
+                        selection.setAttribute('activeCell', cell)
+                        selection.setAttribute('sqref', cell)
+                        selection.setAttribute('activeCellId', '0')
+            else:
+                view.setAttribute('topLeftCell', 'A' + row)
+                for selection in children(view, 'selection'):
+                    selection.setAttribute('activeCell', 'A' + row)
+                    selection.setAttribute('sqref', 'A' + row)
+                    selection.setAttribute('activeCellId', '0')
+
     def write(self, destination):
+        self.set_opening_positions()
         props = child(self.workbook.documentElement, 'calcPr')
         if props is None:
             props = make(self.workbook.documentElement, 'calcPr')

@@ -12,7 +12,7 @@
 
 ## Attribution
 
-For Creative Commons material, credit **Expanded MCU Multiverse, Community Edition v3.0.0**, by **The Multiverse Archivist**. Include the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/), a [link to the CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/), and an indication of any changes. Keep the copyright and permission notice with copies or substantial portions of the MIT-licensed code.
+For Creative Commons material, credit **Expanded MCU Multiverse, Community Edition v3.1.0**, by **The Multiverse Archivist**. Include the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/), a [link to the CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/), and an indication of any changes. Keep the copyright and permission notice with copies or substantial portions of the MIT-licensed code.
 
 ## Third-party material
 

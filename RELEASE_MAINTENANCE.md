@@ -11,6 +11,6 @@ When rolling back, restore the previous manifest and its referenced release file
 
 ## Workbook opening positions
 
-Before calculating the download hashes, run the maintainer-only release-view procedure from the internal release toolkit. For inaugural v3.0.0, use `--inaugural` to select and scroll to the first permanent entry on each content worksheet. For subsequent releases, start with the previous designated opening positions. Supply a permanent ID for the newest added or materially updated entry on each changed content worksheet. Omit sheets without content changes to carry their positions forward. Dashboard is the active tab at A1. Marathon Hub and the analysis tabs open at A1. Browser and offline migration preserve the target's opening positions.
+Before calculating the download hashes, confirm the blank-progress release opens on Dashboard at A1. Marathon Hub and the analysis tabs open at A1; released-content checklist panes select and show the first unfinished entry (row 2 for a fresh workbook); Version History selects the latest entry. Use the updated browser and offline migration engines to calculate the earliest unfinished row from the actual migrated statuses. If every entry on a checklist is complete, select its first data row. Preserve frozen panes and the target Dashboard/Marathon Hub views. Revalidate views after saving or repackaging.
 
 Validate the resulting workbook before packaging. Excel may open Internet downloads in Protected View. Keep the application's normal security settings in place.
