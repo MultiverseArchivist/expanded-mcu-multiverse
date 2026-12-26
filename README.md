@@ -1,6 +1,6 @@
 # Expanded MCU Multiverse
 
-**Community Edition v3.1.0** · Maintained by **The Multiverse Archivist**
+**Community Edition v3.2.0** · Maintained by **The Multiverse Archivist**
 
 [Project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/) · [GitHub repository](https://github.com/MultiverseArchivist/expanded-mcu-multiverse) · [GitHub Issues](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues)
 
@@ -8,7 +8,17 @@
 
 Free to download. Free to use. Built by a Marvel fan, for Marvel fans.
 
-**Community Edition v3.1.0** — content baseline accepted 30 November 2026.
+**Community Edition v3.2.0** — workbook build: 2026-12-18 (CST). The [standalone workbook](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/tag/v3.2.0-workbook) was published December 18, 2026. The integrated package (workbook, offline updater and guide) is a separate download on the project website.
+
+## Start here
+
+- [Download the Community Edition](https://multiversearchivist.github.io/expanded-mcu-multiverse/#download) — standalone v3.2.0 workbook (ZIP or XLSX).
+- [Getting Started](https://multiversearchivist.github.io/expanded-mcu-multiverse/getting-started.html) — setup and compatibility.
+- [Update an existing workbook](https://multiversearchivist.github.io/expanded-mcu-multiverse/update.html) — local browser migration.
+- [Release history](https://multiversearchivist.github.io/expanded-mcu-multiverse/changelog.html) · [Methodology](https://multiversearchivist.github.io/expanded-mcu-multiverse/methodology.html).
+- [Report a problem or suggest an improvement](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues) · [Feedback guide](FEEDBACK.md).
+
+Maintainers and contributors: [Contribution guide](CONTRIBUTING.md) · [Validation](tools/validation/README.md) · [Release and rollback](DEPLOYMENT.md) · [Licensing](LICENSING.md).
 
 ## How It All Started
 
@@ -72,18 +82,20 @@ This started as my personal marathon. Now, I'd like to share it with anyone who 
 
 ## What's Included?
 
-Community Edition v3.1.0 contains:
+Community Edition v3.2.0 contains:
 
 | Category | Entries |
 |---|---:|
-| Main continuity checklist | 731 |
-| Optional and excluded content | 114 |
-| Documentaries and extras | 145 |
-| Total released content | 990 |
-| Announced future projects | 22 |
+| Main continuity checklist | 732 |
+| Optional and excluded content | 115 |
+| Documentaries and extras | 147 |
+| Total released inventory | 994 |
+| Announced future projects | 18 |
 | Total tracked entries (released and future) | 1,012 |
 
-The Main checklist contains approximately 556.25 estimated hours of viewing and reading, excluding entries with unknown runtime.
+The Main checklist contains approximately 558.77 estimated hours of viewing and reading, excluding entries with unknown runtime.
+
+Of the 994 released records, 986 are actionable (732 Main, 114 Optional, 140 Extras), with approximately 642.88 planning hours; eight historical references are excluded from actionable progress.
 
 This isn't just a list of movies. It includes:
 
@@ -126,7 +138,7 @@ Optional content, documentaries and unreleased projects do not count toward comp
 
 ## Getting Started
 
-1. Download the latest Community Edition from the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/).
+1. Download the latest approved Community Edition from the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/).
 2. Extract the distribution ZIP if necessary.
 3. Save a working copy of the workbook.
 4. Open the Getting Started worksheet for navigation instructions.
@@ -144,6 +156,8 @@ Follow the supplemental content reminders to discover Optional and Documentary r
 
 Make the marathon your own. You don't have to watch or read everything to enjoy the experience.
 
+Excel may open a downloaded workbook in Protected View. Only after verifying the download and trusting its source, select **Enable Editing** before entering progress or relying on live reports. Do not disable Protected View globally. If reports remain blank, check Formulas > Calculation Options > Automatic. Save only your working copy.
+
 ## Updating Your Workbook
 
 One of my priorities was making sure that people wouldn't lose their progress whenever I released an updated tracker.
@@ -152,7 +166,7 @@ The project includes a browser-based upgrade utility that transfers supported pe
 
 1. Open the workbook updater on the project website.
 2. Select your existing Community Edition workbook.
-3. Allow the updater to retrieve the latest release, or select a new workbook manually.
+3. Leave **Latest Community Edition** selected to have the updater download the official v3.2.0 workbook, or select a copy you downloaded. Either way, the updater checks the workbook’s official fingerprint first.
 4. Run the migration.
 5. Review the migration summary and any flagged conflicts.
 6. Download your updated workbook.
@@ -162,25 +176,25 @@ Your workbook is processed locally within your browser. It is not uploaded to a 
 
 The updater preserves your original input files and generates a separate upgraded workbook.
 
-An offline Python migration utility is also included for users who prefer that approach. See the [offline upgrade guide](UPGRADE.md) for instructions.
+For offline upgrades to v3.2.0, use the authenticated `migrate_progress.py` and [offline upgrade guide](docs/offline/UPGRADE.md) supplied with the v3.2.0 distribution. When upgrading to a later edition, use the utility supplied with that target edition. Do not reuse an older utility.
+
+Upgrades to v3.2.0 are supported from v3.0.0 and v3.1.0. If you already use the published v3.2.0 workbook (build 2026-12-18), no migration is needed.
 
 Supported personal progress includes completion statuses, dates and ratings. Official inventory information comes from the newer workbook. Custom changes to planning estimates and official source links may require manual review.
 
 Always retain a backup of your existing workbook until you have verified the upgraded copy.
 
-## Navigation in v3.1.0
+## Navigation in v3.2.0
 
-The Dashboard and Marathon Hub open at A1. Fresh released-content checklists open at the first unfinished entry, and the updated migration engines select the earliest unfinished entry on each checklist after transferring progress. If every entry on a checklist is complete, the upgrader selects its first data row. Version History opens at the latest version. Checklist cells use vertical centering, with wrapping and spacing for readability.
+The Dashboard and Marathon Hub open at A1. Fresh released-content checklists open at the first unfinished entry, and the updated migration engines select the earliest unfinished entry on each checklist after transferring progress. If all actionable entries are complete, the upgrader selects the first actionable row (or row 2 if there are no actionable entries). Version History opens at the latest version. Checklist cells use vertical centering, with wrapping and spacing for readability.
 
 ## Compatibility
 
 The tracker is distributed as a macro-free XLSX workbook.
 
-The v3.1.0 release candidate passed structural and privacy checks, local Python and Chromium migration regression tests, maintainer acceptance in Microsoft Excel and LibreOffice Calc, and staged browser acceptance including physical Android mobile testing. Compatibility with every application, version and device is not established.
+The published standalone workbook was qualified in Microsoft Excel for Microsoft 365 Version 2611 (Build 16.0.20625.20232), 64-bit, and LibreOffice Calc 26.8.3.1 (Windows x86-64). The original compatibility workaround keeps Ratings Insights column O minimally visible. Do not hide it. Excel may round its width from 0.1 to approximately 0.09. In Calc, type YYYY-MM-DD normally, without a leading apostrophe. Pasting may bypass validation; check Link Integrity for warnings. Excel for the web, mobile editors, other versions and every mixed-application save sequence have not been certified for this release.
 
-Comprehensive compatibility with every Excel version and spreadsheet application has not been established.
-
-For the best experience, I recommend using a desktop or laptop. The project website is mobile-friendly, but mobile spreadsheet applications may have limitations involving workbook layouts, navigation and functionality.
+For the best experience, use a desktop or laptop. The website is designed for mobile layouts; spreadsheet apps on mobile devices may have limitations. Mobile spreadsheet editing is not certified.
 
 ## Finding the Content
 
@@ -227,6 +241,10 @@ Where applicable, include:
 
 Remove personal progress, private links and other personal information from any files or migration reports you share.
 
+## Community standards
+
+[Code of Conduct](CODE_OF_CONDUCT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Moderation](MODERATION.md) · [Accessibility](ACCESSIBILITY.md) · [Privacy](PRIVACY.md) · [Licensing](LICENSING.md)
+
 ## Development Transparency
 
 The Expanded MCU Multiverse Tracker is an independently maintained fan project developed with the assistance of AI tools, including OpenAI's ChatGPT.
@@ -247,7 +265,7 @@ I have no issue with people using the information gathered throughout this proje
 
 All I ask is that you respect the applicable rights, give credit where it's due, and don't simply take this workbook and turn around and sell it.
 
-© 2026 The Multiverse Archivist. My original, licensable workbook contributions and project documentation are licensed under [CC BY-NC-SA 4.0](licenses/CC-BY-NC-SA-4.0.txt). The original website source and Python and JavaScript migration utilities are licensed under [MIT](licenses/MIT.txt). See [Licensing and attribution](LICENSING.md) for the full scope and credits.
+© 2026 The Multiverse Archivist. My original, licensable workbook contributions and project documentation are licensed under [CC BY-NC-SA 4.0](docs/licenses/CC-BY-NC-SA-4.0.txt). The original website source and Python and JavaScript migration utilities are licensed under [MIT](docs/licenses/MIT.txt). See [Licensing and attribution](LICENSING.md) for the full scope and credits.
 
 Third-party software dependencies retain their respective licenses.
 

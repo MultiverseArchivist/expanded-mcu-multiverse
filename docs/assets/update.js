@@ -5,18 +5,34 @@
   let objectUrls = [];
   let running = false;
 
+  // The only upgrade target this page accepts. Update it with every release; the
+  // release tests require it to match docs/releases/latest.json and the offline utility.
+  const OFFICIAL_TARGET = Object.freeze({
+    file: "MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx",
+    size: 1616988,
+    sha256: "8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad",
+  });
+
+  async function isOfficial(file) {
+    if (file.size !== OFFICIAL_TARGET.size) return false;
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+    return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("") === OFFICIAL_TARGET.sha256;
+  }
+
+  async function officialWorkbook() {
+    const url = new URL(`releases/${OFFICIAL_TARGET.file}?sha256=${OFFICIAL_TARGET.sha256}`, location.href);
+    const response = await fetch(url, { cache: "no-cache", credentials: "omit", redirect: "error" });
+    if (!response.ok) throw new Error("The release file could not be loaded.");
+    const file = new File([await response.blob()], OFFICIAL_TARGET.file);
+    if (!await isOfficial(file)) throw new Error("The release file did not match the official fingerprint.");
+    return file;
+  }
+
   function offerLocal() {
-    $("latest-status").textContent = "The latest release could not be loaded. Choose a fresh local workbook.";
+    $("latest-status").textContent = "The workbook could not be downloaded or verified. Try again, or select it manually.";
     form.elements.target.value = "local";
     updateTarget();
   }
-
-  CommunityRelease.latest.then((release) => {
-    $("latest-status").textContent = `Community Edition v${release.version}`;
-  }).catch(() => {
-    if (form.elements.target.value === "latest") offerLocal();
-    else $("latest-status").textContent = "The latest release is unavailable.";
-  });
 
   const oldPicker = $("old");
   const zone = $("drop-zone");
@@ -71,8 +87,11 @@
     $("success-guidance").hidden = !workbook;
     const fields = { status: "Statuses copied", rating: "Ratings copied", completed_on: "Completion dates copied",
       actual_minutes: "Actual times copied", personal_notes: "Personal notes copied", custom_access: "Personal links copied" };
-    const numbers = Object.entries(report.copied_fields ?? {}).map(([field, number]) => [fields[field], number]);
-    if (workbook) numbers.push(["Entries added", report.new_entries.length], ["Entries moved", report.moved.length]);
+    const numbers = Object.entries(workbook ? (report.copied_fields ?? {}) : {}).map(([field, number]) => [fields[field], number]);
+    if (workbook) {
+      numbers.push(["Entries added", report.new_entries.length], ["Entries moved", report.moved.length], ["Entries not in target", report.removed.length]);
+      if (report.historical_progress?.length) numbers.push(["Historical records preserved", report.historical_progress.length]);
+    }
     $("counts").replaceChildren(...numbers.flatMap(([label, count]) => {
       const term = document.createElement("dt");
       term.textContent = label;
@@ -136,17 +155,24 @@
       let target = local;
       if (!useLocal) {
         $("activity").textContent = "Downloading and verifying the latest Community workbook…";
-        try { target = await CommunityRelease.latestWorkbook(); }
-        catch (error) { offerLocal(); throw error; }
+        try { target = await officialWorkbook(); }
+        catch {
+          offerLocal();
+          $("activity").textContent = "The official workbook could not be downloaded or verified. Try again, or download it and select it manually. Your originals are unchanged.";
+          return;
+        }
+      }
+      if (useLocal && !await isOfficial(target)) {
+        $("activity").textContent = "The workbook you selected to upgrade to is not the official blank Community Edition v3.2.0 workbook. If you downloaded it, do not open it. Choose Latest Community Edition above, or download a fresh copy from this website. Your originals are unchanged.";
+        return;
       }
       $("activity").textContent = "Matching entries and preparing your download…";
       const { report, workbook } = await CommunityMigration.migrate(old, target, baseline);
       showResults({ report, workbook });
       $("activity").textContent = "";
     } catch {
-      $("activity").textContent = useLocal
-        ? "The upgrade could not finish. Select another workbook and try again. Your originals are unchanged."
-        : "The latest workbook could not be downloaded or verified. Select a fresh local Community workbook. Your original is unchanged.";
+      resetResults();
+      $("activity").textContent = "The upgrade could not finish during processing or download preparation. Keep your originals, try again, or use the offline tool.";
     } finally {
       running = false;
       $("run").disabled = false;

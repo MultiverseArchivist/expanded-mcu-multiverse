@@ -1,0 +1,80 @@
+{
+  "copied_fields": {
+    "status": 13,
+    "rating": 10,
+    "completed_on": 10
+  },
+  "new_entries": 27,
+  "removed": 0,
+  "moved": 0,
+  "ids": {
+    "MCU-000001": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 9
+    },
+    "MCU-000002": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 7
+    },
+    "MCU-000003": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 8
+    },
+    "MCU-000004": {
+      "status": "In Progress"
+    },
+    "MCU-000089": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 8
+    },
+    "OPT-000001": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 9
+    },
+    "OPT-000002": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 7
+    },
+    "OPT-000003": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 8
+    },
+    "OPT-000105": {
+      "status": "In Progress"
+    },
+    "DOC-000001": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 9
+    },
+    "DOC-000002": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 7
+    },
+    "DOC-000003": {
+      "status": "Completed",
+      "completed_on": "2026-11-01",
+      "rating": 8
+    },
+    "DOC-000004": {
+      "status": "In Progress"
+    }
+  },
+  "opening_positions_by_sheet_number": {
+    "3": "C5",
+    "4": "C5",
+    "5": "C5"
+  },
+  "review_override": {
+    "id": "MCU-000001",
+    "old_planning_minutes": 999
+  }
+}

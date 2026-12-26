@@ -13,3 +13,5 @@ title: 'Content correction: '
 **Published source**
 
 Share public sources only. Remove personal progress and private links from examples.
+
+Do not attach personal workbooks, unredacted migration reports, credentials, or private research. For vulnerabilities use the repository Security policy; for abuse use GitHub reporting controls.

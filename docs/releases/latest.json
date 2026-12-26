@@ -1,22 +1,22 @@
 {
-  "version": "3.1.0",
-  "file": "MCU_Expanded_Multiverse_Community_v3.1.0_301018NOV26_CST.xlsx",
-  "sha256": "187a7ccb869321a0d9581e6819f742e7485de06088c6d49ca925f84978f41758",
-  "releaseDate": "2026-11-30",
+  "version": "3.2.0",
+  "file": "MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx",
+  "sha256": "8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad",
+  "releaseDate": "2026-12-18",
   "inventory": {
-    "main": 731,
-    "optional": 114,
-    "documentary": 145,
-    "future": 22
+    "main": 732,
+    "optional": 115,
+    "documentary": 147,
+    "future": 18
   },
   "distribution": {
-    "file": "MCU_Community_v3.1.0_Distribution.zip",
-    "sha256": "2cc956f506224411a5efd1ca6474b4a93a38fff21d2e89cbf25bdd9eeb238489"
+    "file": "MCU_Community_v3.2.0_Distribution.zip",
+    "sha256": "c267a53623f44895325437f5b0920f8f34876ccdb08a49e6e07ac4cf3df99dd4"
   },
   "compatibility": {
     "format": "XLSX",
-    "tested": "Structural QA; Python and Chromium migration; maintainer Excel, Calc and staged desktop/mobile browser acceptance",
-    "excel": "Microsoft Excel and LibreOffice Calc acceptance passed on the release candidate."
+    "tested": "Microsoft Excel for Microsoft 365 Version 2611 (Build 16.0.20625.20232), 64-bit; LibreOffice Calc 26.8.3.1 (Windows x86-64)",
+    "excel": "Keep Ratings Insights column O minimally visible; Excel may round 0.1 to approximately 0.09. In Calc, type ISO dates without a leading apostrophe. Pasting may bypass validation; check Link Integrity. Excel for the web, mobile editors, other versions and untested mixed-application save sequences are not certified."
   },
-  "releaseNotes": "v3.1.0.md"
+  "releaseNotes": "v3.2.0.md"
 }

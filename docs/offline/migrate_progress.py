@@ -2,15 +2,22 @@
 """Migrate Community Edition progress locally. Python 3.9+; standard library only."""
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import posixpath
 import re
 import sys
+import stat
+import struct
+import zlib
+from contextlib import ExitStack
+from urllib.parse import urlsplit
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from xml.dom import Node, minidom
+import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from xml.parsers.expat import ExpatError
 
@@ -28,9 +35,229 @@ HEADERS = {
     'personal_notes': {'personal notes', 'my notes', 'user notes'},
     'custom_access': {'my access link', 'custom access link', 'personal access link', 'user access link', 'user-customized access link'},
 }
+# The only upgrade target accepted. Update it with every release; the release
+# tests require it to match docs/releases/latest.json and the browser updater.
+OFFICIAL_TARGET_VERSION = '3.2.0'
+OFFICIAL_TARGET_SHA256 = '8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad'
 STATUSES = {x.lower(): x for x in ('Not Started', 'Completed', 'In Progress', 'On Hold')}
+# CE-2C public handoff: roles affect navigation/reporting, never permanent ID matching.
+HISTORICAL_ROLES = {'aggregate marker', 'excluded unitemized unit'}
+ACTIONABLE_ROLES = {'individual', 'unitemized unit'}
 ADDRESS = re.compile(r'^([A-Z]+)([0-9]+)$')
 ID_PATTERN = re.compile(r'^[A-Z][A-Z0-9]*-[0-9]+$')
+
+
+# Community XLSX input policy v1. Keep in sync with browser migration.js.
+MIB = 1024 * 1024
+MAX_COMPRESSED = 25 * MIB
+MAX_MEMBER = 32 * MIB
+MAX_EXPANDED = 128 * MIB
+MAX_MEMBERS = 512
+CT = 'application/vnd.openxmlformats-officedocument.'
+PACKAGE_REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
+TYPES_NS = 'http://schemas.openxmlformats.org/package/2006/content-types'
+REL_PREFIX = REL + '/'
+PARTS = {
+    '[Content_Types].xml': 'types', '_rels/.rels': 'rels',
+    'xl/workbook.xml': 'workbook', 'xl/_rels/workbook.xml.rels': 'rels',
+    'xl/styles.xml': 'styles', 'xl/sharedStrings.xml': 'sharedStrings',
+    'xl/calcChain.xml': 'calcChain', 'docProps/core.xml': 'core-properties',
+    'docProps/app.xml': 'extended-properties', 'docProps/custom.xml': 'custom-properties',
+}
+PART_PATTERNS = [(r'xl/worksheets/(?:sheet[0-9]+|ce2b(?:18|19|20))\.xml', 'worksheet'),
+                 (r'xl/worksheets/_rels/(?:sheet[0-9]+|ce2b(?:18|19|20))\.xml\.rels', 'rels'),
+                 (r'xl/theme/theme[0-9]+\.xml', 'theme'),
+                 (r'xl/metadata[0-9]*\.xml', 'sheetMetadata')]
+# Parts Excel adds when a user prints, adds a note or applies a label: owner kind, relationship type
+# and content type. Allowed only in the user's own workbooks. Size and checksum are checked, but the
+# content is never parsed or copied. Keep in sync with browser migration.js.
+MS_REL = 'http://schemas.microsoft.com/office/'
+UNREAD_PARTS = [
+    (r'xl/printerSettings/printerSettings[0-9]+\.bin', 'worksheet', REL_PREFIX+'printerSettings', CT+'spreadsheetml.printerSettings'),
+    (r'xl/comments[0-9]+\.xml', 'worksheet', REL_PREFIX+'comments', CT+'spreadsheetml.comments+xml'),
+    (r'xl/drawings/vmlDrawing[0-9]+\.vml', 'worksheet', REL_PREFIX+'vmlDrawing', CT+'vmlDrawing'),
+    (r'xl/threadedComments/threadedComment[0-9]+\.xml', 'worksheet', MS_REL+'2017/10/relationships/threadedComment', 'application/vnd.ms-excel.threadedcomments+xml'),
+    (r'xl/persons/person[0-9]*\.xml', 'workbook', MS_REL+'2017/10/relationships/person', 'application/vnd.ms-excel.person+xml'),
+    (r'docMetadata/LabelInfo\.xml', None, MS_REL+'2020/02/relationships/classificationlabels', 'application/vnd.ms-office.classificationlabels+xml'),
+]
+REQUIRED = {'[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels'}
+ACTIVE_TAGS = {'externalReferences', 'externalReference', 'externalLink', 'ddeLink', 'oleLink', 'oleObjects',
+               'oleObject', 'controls', 'control', 'webPublishObjects', 'queryTable', 'connections', 'connection',
+               'customXml', 'legacyDrawing', 'legacyDrawingHF', 'drawing', 'picture', 'vbaProject'}
+CONTENT_TYPES = {k: CT+'spreadsheetml.'+v+'+xml' for k,v in {
+    'workbook':'sheet.main', 'styles':'styles', 'sharedStrings':'sharedStrings', 'calcChain':'calcChain',
+    'worksheet':'worksheet', 'sheetMetadata':'sheetMetadata'}.items()}
+CONTENT_TYPES.update({'theme':CT+'theme+xml', 'rels':'application/vnd.openxmlformats-package.relationships+xml',
+    'core-properties':'application/vnd.openxmlformats-package.core-properties+xml',
+    'extended-properties':CT+'extended-properties+xml', 'custom-properties':CT+'custom-properties+xml'})
+
+def part_kind(name):
+    return PARTS.get(name) or next((kind for pattern,kind in PART_PATTERNS if re.fullmatch(pattern,name)), None)
+
+def unread_part(name, own):
+    return next((x[1:] for x in UNREAD_PARTS if own and re.fullmatch(x[0], name)), None)
+
+def content_type(name, own):
+    unread = unread_part(name, own)
+    return unread[2] if unread else CONTENT_TYPES.get(part_kind(name))
+
+def checked_xml_text(data):
+    # Reject declarations before parsing; UTF-8 only, including optional BOM.
+    text = data.decode('utf-8-sig')
+    if '\x00' in text or re.search(r'<!\s*(DOCTYPE|ENTITY)', text, re.I):
+        raise ValueError('Unsupported XML declaration or encoding.')
+    return text
+
+def parse_xml(data):
+    return minidom.parseString(checked_xml_text(data))
+
+def check_xml_part(name, root, names, own=False):
+    # ElementTree avoids keeping a second full DOM in memory during preflight.
+    kind = part_kind(name)
+    if kind == 'types':
+        prefix = '{'+TYPES_NS+'}'
+        if root.tag != prefix+'Types' or any(item.tag not in (prefix+'Default',prefix+'Override') for item in root):
+            raise ValueError('Invalid content type manifest.')
+        defaults, overrides = {}, {}
+        accepted = {*CONTENT_TYPES.values(), 'application/xml', 'image/png', 'image/jpeg', *(x[3] for x in UNREAD_PARTS if own)}
+        for item in root.findall(prefix+'Default'):
+            key, value = item.get('Extension',''), item.get('ContentType','')
+            if not key or key in defaults or value not in accepted:
+                raise ValueError('Unsupported or duplicate workbook content type.')
+            defaults[key] = value
+        for item in root.findall(prefix+'Override'):
+            path, value = item.get('PartName',''), item.get('ContentType','')
+            if not path.startswith('/') or path[1:] not in names or path in overrides or content_type(path[1:],own) != value:
+                raise ValueError('Unsupported or duplicate workbook content type.')
+            overrides[path] = value
+        for part in names - {'[Content_Types].xml'}:
+            if overrides.get('/'+part, defaults.get(part.rsplit('.',1)[-1])) != content_type(part,own):
+                raise ValueError('Missing or inconsistent workbook content type.')
+    elif kind == 'rels':
+        prefix = '{'+PACKAGE_REL+'}'
+        if root.tag != prefix+'Relationships' or any(item.tag != prefix+'Relationship' or len(item) for item in root):
+            raise ValueError('Invalid workbook relationship manifest.')
+        owner = '' if name == '_rels/.rels' else name.replace('/_rels/', '/').removesuffix('.rels')
+        if owner and owner not in names: raise ValueError('Relationship owner is missing.')
+        ids = set()
+        for item in root:
+            rid, typ, target, mode = (item.get(k,'') for k in ('Id','Type','Target','TargetMode'))
+            if not rid or rid in ids or not target: raise ValueError('Invalid or duplicate relationship.')
+            ids.add(rid)
+            if mode == 'External':
+                link = urlsplit(target)
+                if part_kind(owner) != 'worksheet' or typ != REL_PREFIX+'hyperlink' or not re.match(r'https?://',target,re.I) or link.scheme.lower() not in {'http','https'} or not link.hostname or link.username is not None or re.search(r'[\x00-\x20\\]', target):
+                    raise ValueError('Unsupported external workbook relationship. Only ordinary HTTP(S) worksheet hyperlinks are supported.')
+                continue
+            if mode not in ('','Internal') or re.search(r'[%\\:?#\x00-\x20]', target) or target.startswith('//'):
+                raise ValueError('Unsupported internal workbook relationship.')
+            resolved = posixpath.normpath(target[1:] if target.startswith('/') else posixpath.join(posixpath.dirname(owner),target))
+            if resolved in names and (unread := unread_part(resolved,own)) and unread[:2] == (part_kind(owner),typ): continue
+            dest = part_kind(resolved)
+            allowed = {'officeDocument':'workbook','core-properties':'core-properties','extended-properties':'extended-properties','custom-properties':'custom-properties'} if not owner else {k:k for k in ('worksheet','styles','theme','sharedStrings','calcChain','sheetMetadata')} if owner == 'xl/workbook.xml' else {}
+            short = typ.rsplit('/',1)[-1]
+            valid_type = typ == REL_PREFIX+short or short == 'core-properties' and typ in (PACKAGE_REL+'/metadata/core-properties',REL_PREFIX+'metadata/core-properties','http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties')
+            if not valid_type or not dest or allowed.get(short) != dest or resolved not in names:
+                raise ValueError('Unsupported or unresolved workbook relationship.')
+    else:
+        local = {'workbook':'workbook','worksheet':'worksheet','styles':'styleSheet','sharedStrings':'sst','calcChain':'calcChain','sheetMetadata':'metadata','theme':'theme','core-properties':'coreProperties','extended-properties':'Properties','custom-properties':'Properties'}[kind]
+        namespace = {'theme':'http://schemas.openxmlformats.org/drawingml/2006/main','core-properties':'http://schemas.openxmlformats.org/package/2006/metadata/core-properties','extended-properties':REL.rsplit('/',1)[0]+'/extended-properties','custom-properties':REL.rsplit('/',1)[0]+'/custom-properties'}.get(kind,NS)
+        if root.tag != '{'+namespace+'}'+local: raise ValueError('Unexpected workbook XML root or namespace.')
+        # A note's anchor in the user's own workbook. The drawing it names is never read.
+        anchor = '{'+NS+'}legacyDrawing' if own and kind == 'worksheet' else None
+        if any(node.tag.rsplit('}',1)[-1] in ACTIVE_TAGS and node.tag != anchor for node in root.iter()):
+            raise ValueError('Unsupported active workbook content.')
+        if kind == 'worksheet':
+            seen = set(); prefix = '{'+NS+'}'
+            for row in root.iter(prefix+'row'):
+                r = row.get('r','')
+                if not re.fullmatch(r'[1-9][0-9]{0,6}',r) or int(r)>1048576 or r in seen:
+                    raise ValueError('Invalid or duplicate worksheet row.')
+                seen.add(r); cells = set()
+                for c in row.findall(prefix+'c'):
+                    a = c.get('r',''); match = ADDRESS.fullmatch(a)
+                    if not match or len(match[1])>3 or number(match[1])>16384 or match[2]!=r or a in cells:
+                        raise ValueError('Invalid or duplicate worksheet cell address.')
+                    cells.add(a)
+
+def check_zip_extra(data):
+    # Reject alternate filenames, ZIP64 and encryption extras; reject broken TLV records.
+    p=0
+    while p<len(data):
+        if p+4>len(data): raise ValueError('Malformed ZIP extra field.')
+        tag,size=struct.unpack_from('<HH',data,p); p+=4
+        if p+size>len(data) or tag in (0x0001,0x7075,0x9901,0x0017):
+            raise ValueError('Unsupported or malformed ZIP extra field.')
+        p+=size
+
+def screen_archive(path, archive, own=False):
+    if path.stat().st_size > MAX_COMPRESSED: raise ValueError('Workbook exceeds 25 MiB compressed limit.')
+    archive.fp.seek(0)
+    data = archive.fp.read(MAX_COMPRESSED+1)
+    if len(data)>MAX_COMPRESSED or len(data)<22: raise ValueError('Invalid ZIP or compressed resource limit.')
+    u16=lambda p:struct.unpack_from('<H',data,p)[0]
+    u32=lambda p:struct.unpack_from('<I',data,p)[0]
+    end=next((p for p in range(len(data)-22,max(-1,len(data)-65558),-1)
+              if u32(p)==0x06054b50 and p+22+u16(p+20)==len(data)),None)
+    if end is None: raise ValueError('Malformed ZIP end record.')
+    count,start,size=u16(end+10),u32(end+16),u32(end+12)
+    infos=archive.infolist(); names={i.filename for i in infos}
+    if u16(end+4) or u16(end+6) or u16(end+8)!=count or count>MAX_MEMBERS or count!=len(infos) or start+size!=end or len({n.casefold() for n in names})!=count or not REQUIRED<=names:
+        raise ValueError('Unsupported ZIP layout, missing, duplicate or excessive archive members.')
+    for i in infos:
+        if not (part_kind(i.filename) or unread_part(i.filename,own)) or i.orig_filename!=i.filename or i.is_dir() or stat.S_ISLNK(i.external_attr>>16) or i.flag_bits & (1|32|64|8192) or i.compress_type not in (0,8):
+            raise ValueError('Unsupported or unsafe workbook archive member: '+i.filename[:120])
+        if i.file_size>MAX_MEMBER: raise ValueError('Workbook member exceeds expanded size limit.')
+    if sum(i.file_size for i in infos)>MAX_EXPANDED: raise ValueError('Workbook exceeds expanded archive limit.')
+    total=0; spans=[]; entries=[]; central=start
+    for i in infos:
+        if central+46>end or u32(central)!=0x02014b50: raise ValueError('Malformed ZIP central directory.')
+        n,extra,comment=u16(central+28),u16(central+30),u16(central+32)
+        if central+46+n+extra+comment>end or u16(central+34): raise ValueError('Malformed ZIP central directory.')
+        rawname=data[central+46:central+46+n].decode('utf-8')
+        flags,method,crc,compressed,expanded,offset=(u16(central+8),u16(central+10),u32(central+16),u32(central+20),u32(central+24),u32(central+42))
+        check_zip_extra(data[central+46+n:central+46+n+extra])
+        central+=46+n+extra+comment
+        if not (part_kind(rawname) or unread_part(rawname,own)) or rawname!=i.filename or i.orig_filename!=i.filename or i.is_dir() or stat.S_ISLNK(i.external_attr>>16) or flags & (1|32|64|8192) or method not in (0,8):
+            raise ValueError('Unsupported or unsafe workbook archive member: '+i.filename[:120])
+        if (flags,method,crc,compressed,expanded,offset)!=(i.flag_bits,i.compress_type,i.CRC,i.compress_size,i.file_size,i.header_offset): raise ValueError('Inconsistent ZIP central directory.')
+        if expanded>MAX_MEMBER: raise ValueError('Workbook member exceeds expanded size limit.')
+        if offset+30>start or u32(offset)!=0x04034b50 or u16(offset+6)!=flags or u16(offset+8)!=method: raise ValueError('Malformed ZIP local header.')
+        ln,le=u16(offset+26),u16(offset+28); pos=offset+30+ln+le; finish=pos+compressed
+        if finish>start or data[offset+30:offset+30+ln].decode('utf-8')!=rawname: raise ValueError('Inconsistent ZIP member name or size.')
+        if flags&8:
+            if finish+12>start: raise ValueError('Missing ZIP data descriptor.')
+            if u32(finish)==0x08074b50: finish+=4
+            if finish+12>start or (u32(finish),u32(finish+4),u32(finish+8))!=(crc,compressed,expanded): raise ValueError('Inconsistent ZIP data descriptor.')
+            finish+=12
+        elif (u32(offset+14),u32(offset+18),u32(offset+22))!=(crc,compressed,expanded): raise ValueError('Inconsistent ZIP local header.')
+        check_zip_extra(data[offset+30+ln:pos])
+        spans.append((offset,finish)); entries.append((i,pos,compressed,expanded,crc,method))
+    spans.sort()
+    if central!=end or not spans or spans[-1][1]!=start or any(a!=(spans[j-1][1] if j else 0) for j,(a,b) in enumerate(spans)):
+        raise ValueError('Missing or overlapping workbook archive members.')
+    for i,pos,compressed,expanded,crc,method in entries:
+        # Decode actual raw bytes with bounded output per call. ZipFile.read alone can truncate to a forged declared size.
+        chunks=[]; length=0; checksum=0; unread=unread_part(i.filename,own)
+        def consume(chunk):
+            nonlocal length,total,checksum
+            length+=len(chunk); total+=len(chunk)
+            if length>expanded or length>MAX_MEMBER or total>MAX_EXPANDED: raise ValueError('Workbook expanded data exceeds resource limit or declared size.')
+            checksum=zlib.crc32(chunk,checksum)
+            if not unread: chunks.append(chunk)
+        stream=zlib.decompressobj(-15) if method==8 else None
+        for off in range(pos,pos+compressed,65536):
+            chunk=data[off:min(off+65536,pos+compressed)]
+            if stream is None: consume(chunk); continue
+            while chunk:
+                consume(stream.decompress(chunk,65536)); chunk=stream.unconsumed_tail
+                if stream.unused_data: raise ValueError('Unexpected trailing compressed data.')
+        if stream is not None and (not stream.eof or stream.unused_data or stream.unconsumed_tail): raise ValueError('Incomplete or malformed compressed stream.')
+        if length!=expanded or checksum!=crc: raise ValueError('Malformed ZIP member size or checksum.')
+        if unread: continue
+        try: root=ET.fromstring(checked_xml_text(b''.join(chunks)))
+        except ET.ParseError as e: raise ValueError('Invalid XML in '+i.filename+'.') from e
+        check_xml_part(i.filename,root,names,own)
 
 
 def children(node, name):
@@ -85,6 +312,8 @@ class Entry:
     columns: dict
     values: dict
     title: str
+    asset_role: str = ''
+    role_present: bool = False
 
     def location(self):
         return {'sheet': self.sheet, 'row': int(self.row.getAttribute('r')), 'title': self.title}
@@ -101,14 +330,26 @@ class Entry:
 
 
 class Workbook:
-    def __init__(self, path):
+    def __init__(self, path, own=False):
         self.path = path
+        if path.stat().st_size > MAX_COMPRESSED: raise ValueError('Workbook exceeds 25 MiB compressed limit.')
         self.archive = ZipFile(path)
-        self.workbook = minidom.parseString(self.archive.read('xl/workbook.xml'))
-        relationships = minidom.parseString(self.archive.read('xl/_rels/workbook.xml.rels'))
+        try:
+            screen_archive(path, self.archive, own)
+            self.load()
+        except BaseException:
+            self.archive.close()
+            raise
+
+    def __enter__(self): return self
+    def __exit__(self, *exc): self.archive.close()
+
+    def load(self):
+        self.workbook = parse_xml(self.archive.read('xl/workbook.xml'))
+        relationships = parse_xml(self.archive.read('xl/_rels/workbook.xml.rels'))
         targets = {x.getAttribute('Id'): x.getAttribute('Target') for x in children(relationships.documentElement, 'Relationship')}
         ss_xml = self.archive.read('xl/sharedStrings.xml') if 'xl/sharedStrings.xml' in self.archive.namelist() else None
-        self.shared = [rich_text(x) for x in children(minidom.parseString(ss_xml).documentElement, 'si')] if ss_xml else []
+        self.shared = [rich_text(x) for x in children(parse_xml(ss_xml).documentElement, 'si')] if ss_xml else []
         props = child(self.workbook.documentElement, 'workbookPr')
         self.date1904 = props is not None and props.getAttribute('date1904') in ('1', 'true')
         self.docs = {}
@@ -121,6 +362,7 @@ class Workbook:
             name = tab.getAttribute('name')
             target = targets[tab.getAttributeNS(REL, 'id')]
             part = target.lstrip('/') if target.startswith('/') else posixpath.normpath(posixpath.join('xl', target))
+            if not name or name in self.paths or part in self.paths.values() or part_kind(part) != 'worksheet' or part not in self.archive.namelist(): raise ValueError('Invalid or duplicate workbook worksheet mapping.')
             self.paths[name] = part
             if name in SHEETS + PROJECT_SHEETS:
                 self.read_inventory(name, part, optional=name in PROJECT_SHEETS)
@@ -133,13 +375,14 @@ class Workbook:
         if child(c, 'f') is not None:
             return Value('formula', '=' + text(child(c, 'f')))
         if t == 's':
+            if not re.fullmatch(r'[0-9]+',raw) or int(raw)>=len(self.shared): raise ValueError('Invalid shared string reference.')
             return Value('text', self.shared[int(raw)])
         if t == 'inlineStr':
             return Value('text', rich_text(child(c, 'is')))
         return Value({'str': 'text', 'd': 'date', 'e': 'error', 'b': 'boolean'}.get(t, 'number'), raw)
 
     def read_inventory(self, name, part, optional=False):
-        doc = minidom.parseString(self.archive.read(part))
+        doc = parse_xml(self.archive.read(part))
         self.docs[name] = doc
         rows = children(child(doc.documentElement, 'sheetData'), 'row')
         row1 = next(row for row in rows if row.getAttribute('r') == '1')
@@ -168,6 +411,10 @@ class Workbook:
                 fields['legacy_minutes'] = c
             if label in {'notes', 'content notes', 'runtime / access notes'}:
                 fields['legacy_notes'] = c
+        role_cols = [c for c, label in labels.items() if label == 'asset role']
+        if len(role_cols) > 1:
+            raise ValueError(f'{name} has more than one Asset role column.')
+        role_col = role_cols[0] if role_cols else None
         title_col = next((c for c, label in labels.items() if label in {'title / episode', 'title', 'project / original title'}), 'B')
         for row in rows:
             if row is row1:
@@ -179,7 +426,8 @@ class Workbook:
             pid_value = v(id_col)
             pid = pid_value.data.strip().upper()
             fields_here = {f: v(c) for f, c in fields.items()}
-            entry = Entry(name, row, fields, fields_here, title)
+            role = v(role_col).data if role_col else ''
+            entry = Entry(name, row, fields, fields_here, title, role, bool(role_col))
             if not pid and not title and not entry.personal():
                 continue
             if pid_value.kind != 'text' or not ID_PATTERN.fullmatch(pid):
@@ -197,10 +445,14 @@ class Workbook:
             entries = sorted((e for e in self.index.values() if e.sheet == name),
                              key=lambda e: int(e.row.getAttribute('r')))
             def unfinished(e):
+                if normal(e.asset_role) in HISTORICAL_ROLES:
+                    return False
                 col = e.columns.get('status')
                 c = next((c for c in children(e.row, 'c') if c.getAttribute('r') == col + e.row.getAttribute('r')), None) if col else None
                 return c is None or normal(self.parse(c).data) != 'completed'
             entry = next((e for e in entries if unfinished(e)), None)
+            if entry is None:
+                entry = next((e for e in entries if normal(e.asset_role) not in HISTORICAL_ROLES), None)
             row = entry.row.getAttribute('r') if entry else '2'
             view = child(child(doc.documentElement, 'sheetViews'), 'sheetView')
             if view is None:
@@ -233,7 +485,7 @@ class Workbook:
             props.setAttribute(key, val)
         replacements = {'xl/workbook.xml': self.workbook.toxml(encoding='UTF-8')}
         for tab, part in self.paths.items():
-            doc = self.docs.get(tab) or minidom.parseString(self.archive.read(part))
+            doc = self.docs.get(tab) or parse_xml(self.archive.read(part))
             # Stale XLSX caches can mask changes in some Calc configurations.
             for formula in doc.getElementsByTagNameNS(NS, 'f'):
                 cell = formula.parentNode
@@ -287,6 +539,8 @@ def checked(field, value, old, new):
         return Value('text', s)
     if field in ('rating', 'actual_minutes'):
         import math
+        if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', value.data.strip()):
+            raise ValueError('Value is outside the supported range.')
         n = float(value.data)
         if not math.isfinite(n) or not (1 <= n <= 10 if field == 'rating' else n >= 0):
             raise ValueError('Value is outside the supported range.')
@@ -294,18 +548,31 @@ def checked(field, value, old, new):
     if field == 'completed_on':
         if value.kind == 'number':
             import math
-            n = float(value.data)
-            if not math.isfinite(n) or n < 0:
+            raw = value.data.strip(' \t\r\n')
+            if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', raw):
+                raise ValueError('Invalid spreadsheet completion date.')
+            n = float(raw)
+            if not math.isfinite(n) or not (0 if old.date1904 else 1) <= n < 2958466 - (1462 if old.date1904 else 0):
                 raise ValueError('Invalid spreadsheet completion date.')
             if old.date1904 != new.date1904:
-                if not old.date1904 and n <= 60:
+                if not old.date1904 and n < 61:
                     raise ValueError('Early 1900 dates cannot be transferred between date systems.')
                 n += 1462 if old.date1904 else -1462
-                if n < 0:
-                    raise ValueError('Date predates the target workbook date system.')
+            if not (0 if new.date1904 else 1) <= n < 2958466 - (1462 if new.date1904 else 0):
+                raise ValueError('Date is outside the target workbook date system.')
             return Value('number', str(n))
-        day = value.data[:10] if value.kind == 'date' else value.data
-        datetime.date.fromisoformat(day)
+        day = value.data
+        if value.kind == 'date':
+            # OOXML typed dates may include a time and offset; retain the recorded calendar day.
+            match = re.fullmatch(r'([0-9]{4}-[0-9]{2}-[0-9]{2})(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?)?', day)
+            if not match:
+                raise ValueError('Invalid completion date. Use YYYY-MM-DD.')
+            day = match[1]
+        try:
+            if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', day) or datetime.date.fromisoformat(day).year < 1900:
+                raise ValueError()
+        except ValueError:
+            raise ValueError('Invalid completion date. Use YYYY-MM-DD.') from None
         return Value('text', day)
     if field == 'custom_access':
         from urllib.parse import urlsplit
@@ -315,21 +582,28 @@ def checked(field, value, old, new):
     return Value('text', value.data)
 
 
-def save_atomic(path, write):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-        partial = Path(tmp.name)
+def staging_file(folder):
+    # Unfinished files keep this name, so they cannot be mistaken for a finished upgrade.
+    with tempfile.NamedTemporaryFile(dir=folder, prefix='unfinished-upgrade-', suffix='.partial', delete=False) as tmp:
+        return Path(tmp.name)
+
+
+def publish(partial, path):
+    """Give a completely written file its final name in one step, without replacing an existing file. The caller removes partial."""
+    with partial.open('r+b') as f:
+        os.fsync(f.fileno())
+    if os.name == 'nt':
+        os.rename(partial, path)  # Windows refuses an existing destination.
+        return
     try:
-        write(partial)
-        # Reserve the name first so an existing file is never replaced.
-        with path.open('xb'):
-            pass
-        try:
-            os.replace(partial, path)
-        except BaseException:
-            path.unlink(missing_ok=True)
-            raise
-    finally:
-        partial.unlink(missing_ok=True)
+        os.link(partial, path)
+    except FileExistsError:
+        raise
+    except OSError:
+        # No hard links here (for example, a USB drive). Check, then rename.
+        if path.exists():
+            raise FileExistsError(f'{path.name} already exists')
+        os.rename(partial, path)
 
 
 def migrate(old, new, baseline, output, report):
@@ -346,9 +620,23 @@ def migrate(old, new, baseline, output, report):
     if any(report['duplicates'].values()) or new.missing:
         report['result'] = 'blocked: duplicate IDs or missing IDs in the target'
         return 2
+    if any(re.match(r'xl/(comments|threadedComments/)', n) for n in old.archive.namelist()):
+        report['notes_not_copied'] = True
     report['copied_fields'] = {}
     report['moved'] = []
     report['review'] = []
+    report['historical_progress'] = []
+    # Validate explicit target roles only on released inventory. Legacy targets
+    # lack this metadata; Future Releases has a distinct project lifecycle.
+    role_aware = any(e.role_present for e in new.index.values() if e.sheet in SHEETS)
+    unknown = [pid for pid, e in new.index.items() if e.sheet in SHEETS and role_aware
+               and (not e.role_present or normal(e.asset_role) not in ACTIONABLE_ROLES | HISTORICAL_ROLES)]
+    if unknown:
+        report['result'] = 'blocked: invalid or unsupported workbook'
+        report['error_context'] = 'new'
+        report['error'] = 'Unknown or missing Asset role in released target inventory.'
+        report['invalid_asset_role_ids'] = unknown
+        return 2
     contamination = [pid for pid, entry in new.index.items() if set(entry.personal()) - {'legacy_access'}]
     if contamination:
         report['result'] = 'blocked: target must be a fresh workbook with default progress'
@@ -380,8 +668,13 @@ def migrate(old, new, baseline, output, report):
                     report['review'].append({'id': pid, 'field': 'old provider link', 'old_value': legacy.data,
                                               'new_official_link': fresh_link.data, **dst.location(),
                                               'reason': 'Older official link or user override. Review manually.' if not original else 'A dedicated personal link already exists.'})
+        historical = normal(dst.asset_role) in HISTORICAL_ROLES and dst.sheet in SHEETS
+        historical_fields = []
+        # The target counts any status on a historical row as progress. Carry an explicit
+        # Not Started only when the row also has a completion date or rating.
+        keep_not_started = historical and any(not values.get(f, Value('text', '')).blank() for f in ('completed_on', 'rating'))
         for field, v in values.items():
-            if v.blank() or field == 'status' and normal(v.data) == 'not started':
+            if v.blank() or field == 'status' and normal(v.data) == 'not started' and not keep_not_started:
                 continue
             issue = {'id': pid, 'field': field, 'old_value': v.data, **dst.location()}
             if field not in dst.columns:
@@ -394,11 +687,26 @@ def migrate(old, new, baseline, output, report):
             except ValueError as e:
                 report['review'].append({**issue, 'reason': str(e)})
                 continue
+            # Never overwrite a target formula, even in a recognized input column.
+            if dst.values.get(field, Value('text', '')).kind == 'formula':
+                report['review'].append({**issue, 'reason': 'Target field contains a formula; preserved target formula.'})
+                continue
             put(dst, field, checked_value)
             report['copied_fields'][field] = report['copied_fields'].get(field, 0) + 1
-    save_atomic(output, new.write)
-    report['result'] = 'migrated with items to review' if report['review'] or report['removed'] or old.missing else 'migrated'
+            if historical and field in ('status', 'rating', 'completed_on'):
+                historical_fields.append(field)
+        if historical_fields:
+            report['historical_progress'].append({'id': pid, **dst.location(), 'asset_role': dst.asset_role,
+                                                  'copied_fields': sorted(historical_fields)})
+    new.write(output)
+    report['result'] = 'migrated with items to review' if report['review'] or report['removed'] or old.missing or report.get('notes_not_copied') else 'migrated'
     return 0
+
+
+def check_official(path):
+    if path.stat().st_size > MAX_COMPRESSED or hashlib.sha256(path.read_bytes()).hexdigest() != OFFICIAL_TARGET_SHA256:
+        raise ValueError(f'The new workbook is not the official blank Community Edition v{OFFICIAL_TARGET_VERSION} workbook. '
+                         'If you downloaded it, do not open it. Download a fresh copy from the project website.')
 
 
 def main():
@@ -411,22 +719,53 @@ def main():
     args = parser.parse_args()
     paths = [p.resolve() for p in [args.old, args.new, args.output, args.report] + ([args.old_baseline] if args.old_baseline else [])]
     if len(set(paths)) != len(paths) or args.output.exists() or args.report.exists():
-        parser.error('Use distinct inputs and new paths for both output files.')
+        parser.error('Use distinct inputs and new paths for both output files. If a file from an earlier run already has that name, move it or choose another name.')
     if args.output.suffix.lower() != '.xlsx' or args.report.suffix.lower() != '.json':
         parser.error('Use an .xlsx output and a .json report.')
     if not args.output.parent.is_dir() or not args.report.parent.is_dir():
         parser.error('The output and report folders must exist.')
     report = {'old_workbook': args.old.name, 'new_workbook': args.new.name, 'output': args.output.name}
+    staged = []
     try:
-        old = Workbook(args.old)
-        new = Workbook(args.new)
-        baseline = Workbook(args.old_baseline) if args.old_baseline else None
-        code = migrate(old, new, baseline, args.output, report)
+        return run(args, report, staged)
+    except KeyboardInterrupt:
+        print('Stopped. Your original workbooks are unchanged. If there is no upgraded workbook, run the same command again.', file=sys.stderr)
+        return 130
+    finally:
+        for partial in staged:
+            partial.unlink(missing_ok=True)
+
+
+def run(args, report, staged):
+    try:
+        staged.append(staging_file(args.output.parent))
+        with ExitStack() as stack:
+            context = 'old'; old = stack.enter_context(Workbook(args.old, own=True))
+            context = 'new'
+            check_official(args.new)
+            new = stack.enter_context(Workbook(args.new))
+            context = 'old_baseline'; baseline = stack.enter_context(Workbook(args.old_baseline, own=True)) if args.old_baseline else None
+            context = 'processing'; code = migrate(old, new, baseline, staged[0], report)
     except (ValueError, OSError, KeyError, TypeError, IndexError, StopIteration, ImportError,
-            RuntimeError, BadZipFile, ExpatError) as e:
-        report.update({'result': 'blocked: invalid or unsupported workbook', 'error': str(e)})
+            RuntimeError, BadZipFile, ExpatError, AttributeError, UnicodeError, OverflowError, zlib.error, struct.error) as e:
+        report.update({'result': 'blocked: processing failed' if context == 'processing' else 'blocked: invalid or unsupported workbook', 'error': str(e), 'error_context': context, 'recovery': 'Keep your originals. Use a supported Community XLSX or a fresh verified target; omit an optional comparison file if it is rejected.'})
         code = 2
-    save_atomic(args.report, lambda path: path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'))
+    try:
+        staged.append(staging_file(args.report.parent))
+        staged[1].write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        publish(staged[1], args.report)
+    except OSError as e:
+        # A successful output is not handed off without its accompanying report.
+        print('Could not save migration report. Keep your original inputs; choose new writable output paths. '+str(e), file=sys.stderr)
+        return 2
+    if code == 0:
+        # Last step: once the upgraded workbook has its name, both files are complete.
+        try:
+            publish(staged[0], args.output)
+        except OSError as e:
+            args.report.unlink(missing_ok=True)
+            print('Could not save the upgraded workbook. Keep your original inputs; choose new writable output paths. '+str(e), file=sys.stderr)
+            return 2
     print(f"{report['result']}. Report saved to {args.report}.")
     return code
 
