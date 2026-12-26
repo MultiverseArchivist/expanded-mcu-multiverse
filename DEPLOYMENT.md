@@ -14,13 +14,23 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 Open **http://localhost:8000/**. Use HTTP on localhost or HTTPS. Opening the HTML as a file does not support the automatic workbook fetch and checksum flow.
 
-## Deploy after approval
+## Prepare and approve a release
 
-If the organization uses GitHub Free, GitHub Pages requires a public repository. Confirm visibility before launch. [GitHub Pages plan requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+1. Keep a clean public-only checkout. Record the currently deployed commit SHA, tag, Pages source, approved repository ZIP and release asset hashes outside the checkout. Keep the prior accepted snapshot for rollback. Do not overwrite its tag or archive.
+2. Integrate only approved release assets and update the manifest as a unit. Review [release maintenance](RELEASE_MAINTENANCE.md), [privacy](PRIVACY.md) and [licensing](LICENSING.md). Do not regenerate approval hashes from unreviewed files.
+3. Run `python -B tools/validation/validate.py`, `python -B tools/validation/test_gate.py` and `python -B tools/validation/regression.py` before any push. Use the shared browser suite and native first-open acceptance. Record evidence outside the repository. A blocked test is not a pass.
+4. With explicit branch authorization, use a reviewed development branch and non-deploying validation workflow. Do not upload private QA material. Confirm hosted CI and approval profile before merging; maintain the existing Pages configuration.
+5. Obtain explicit publication approval for the exact candidate and date. Push/merge the accepted commit to the configured Pages source; verify the deployment workflow and published HTTPS site. Do not change visibility or Pages source merely to trigger a build.
+6. Verify current inventory, live hashes, links, automatic/manual migration, synthetic results, mobile and reporting routes. Create the version tag at the verified commit and formal GitHub release with approved public notes and distribution. Replace authoritative public source packages only after successful production verification; keep Personal Master unchanged.
 
-1. Commit this repository tree to the approved GitHub repository, including `.github/ISSUE_TEMPLATE/` and `docs/.nojekyll`. Keep internal QA, private workbooks, and recovery archives outside it.
-2. The repository is configured as `MultiverseArchivist/expanded-mcu-multiverse` in `docs/site-config.json`. Confirm all three issue templates on the default branch and check that GitHub Issues is enabled.
-3. In **Settings → Pages**, choose **Deploy from a branch**, choose the intended branch and **/docs**, then save. Use the published HTTPS URL and run the workbook acceptance checklist. Assets, downloads, and navigation use relative paths for GitHub project hosting. The site has no backend, accounts, database, analytics, or build step.
-4. Verify the [public site](https://multiversearchivist.github.io/expanded-mcu-multiverse/), workbook and ZIP downloads, and issue links once live. Keep the [license scope](LICENSING.md), license texts, and existing JSZip notice with the files.
+## Rollback
 
-[GitHub Pages publishing-source instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [GitHub issue template instructions](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository)
+Trigger rollback for incorrect release assets, broken migration, material privacy exposure or inaccessible critical paths when a safe forward fix is not immediately accepted. Record the failure, deployed SHA and intended recovery target. Stop further pushes. For exposure, follow [Privacy](PRIVACY.md) and [Security](SECURITY.md); reverting alone does not remove sensitive Git history or cached copies.
+
+Restore the prior accepted **complete repository tree** (including HTML, fingerprints, manifest, referenced workbook/distribution, validation profile and allowlist) in a new reviewed commit, preserving Git history and historical release assets where compatible. Do not force-push or move existing version tags. Prefer a revert of the release commit only if its resulting tree is the reviewed prior snapshot; otherwise restore from the verified backup and inspect the diff. Run that snapshot's own local gate and regression tests; do not validate old assets against the new release's profile. Obtain rollback authorization and push to the configured Pages branch. Check Pages deployment and confirm the previous version, download hashes, automatic/manual migration and historical assets over HTTPS. Mark the affected release as withdrawn or superseded with an explanatory note rather than silently replacing its bytes. Keep the incident and acceptance evidence outside the repository. Update authoritative sources only after the recovered production state is verified and approved.
+
+A rollback of the website does not reverse a user's workbook upgrade. Users should retain originals; do not recommend migration to an older edition as a recovery method without separately validated compatibility.
+
+[GitHub Pages documentation](https://docs.github.com/en/pages) · [Shared validation commands](tools/validation/README.md)
+
+The Phase 4A disposable filesystem restoration demonstrated exact restoration of the v3.1.0 tree and a restored migration smoke test. It did not exercise Git revert, remote deployment, or live recovery. For legacy snapshots without the shared gate, verify their accepted external archive fingerprint and internal checksum manifest, then run a compatible externally retained regression verifier. Do not graft the new release profile onto a legacy snapshot.

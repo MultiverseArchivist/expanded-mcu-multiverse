@@ -41,16 +41,22 @@
       for (const sheet of tabs) add({ title: sheet }, side,
         "This worksheet predates permanent project IDs. Check the skipped rows in your original workbook.");
     }
+    if (report.notes_not_copied) add({ title: "Cell notes and comments" }, "old",
+      "Notes and comments you added to cells are not copied. They remain in your existing workbook.");
+    if (!success && report.error) issues.unshift({title: "Why the upgrade stopped", location: workbookNames[report.error_context] || "Processing", detail: report.error});
     let outcome;
     if (success) {
       outcome = issues.length
         ? "Migration complete. Review the flagged entries before switching copies."
-        : "Migration complete.";
+        : "Migration complete. Only supported personal fields were transferred; the target supplies official content. Open and check the new copy before switching.";
     } else if (report.result === "blocked: invalid or unsupported workbook") {
       const name = workbookNames[report.error_context];
-      outcome = name
-        ? `${name} could not be read as a supported .xlsx workbook. Select a valid Community workbook and try again.`
-        : "The selected files could not be read or processed as supported .xlsx workbooks. Select another copy and try again.";
+      const recovery = report.error_context === "new" ? "Download a fresh verified Community workbook."
+        : report.error_context === "old_baseline" ? "Replace or remove the optional comparison file."
+        : "Use an undamaged supported Community workbook or ask the maintainer for help.";
+      outcome = `${name || "Workbook"} did not pass input validation. ${recovery} Your originals are unchanged.`;
+    } else if (report.result === "blocked: processing failed") {
+      outcome = "The files passed input checks, but processing did not finish. No upgraded workbook was produced. Keep your originals and try again or use the offline tool.";
     } else if (report.target_has_progress?.length) {
       outcome = "The target already contains progress. Choose a fresh Community Edition and try again.";
     } else {

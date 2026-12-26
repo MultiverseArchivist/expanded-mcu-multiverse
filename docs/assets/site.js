@@ -1,25 +1,24 @@
 (() => {
   "use strict";
-  const manifestUrl = new URL("releases/latest.json", location.href);
-  const filename = (value, extension) =>
-    typeof value === "string" && new RegExp("^[a-z0-9][a-z0-9._-]+\\." + extension + "$", "i").test(value);
-  const digest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
-  function checkedManifest(data) {
-    const date = new Date(data?.releaseDate + "T00:00:00Z");
-    if (!/^\d+\.\d+\.\d+$/.test(data?.version) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(data?.releaseDate) || Number.isNaN(+date) ||
-        date.toISOString().slice(0, 10) !== data.releaseDate ||
-        !filename(data.file, "xlsx") || !digest(data.sha256) ||
-        !filename(data.distribution?.file, "zip") || !digest(data.distribution?.sha256) ||
-        !filename(data.releaseNotes, "md") ||
-        !["main", "optional", "documentary", "future"].every((key) =>
-          Number.isSafeInteger(data.inventory?.[key]) && data.inventory[key] >= 0) ||
-        !["format", "tested", "excel"].every((key) =>
-          typeof data.compatibility?.[key] === "string" && data.compatibility[key].trim())) {
-      throw new Error("The release manifest is invalid.");
-    }
-    return data;
-  }
+  // Release metadata is trusted only after CommunityReleaseVerifier authenticates the
+  // signed envelope (assets/release-verifier.js, loaded before this script). Signing is
+  // deferred: while trust is unconfigured this makes no request, and update.js checks
+  // its one supported workbook against a built-in fingerprint instead.
+  const verifier = globalThis.CommunityReleaseVerifier;
+  const manifestUrl = new URL("releases/latest.signed.json", location.href);
+  const client = verifier ? verifier.createReleaseClient({
+    envelopeUrl: manifestUrl,
+    trust: verifier.buildTrust(verifier.PRODUCTION_TRUST, globalThis.crypto?.subtle),
+    fetch: (url, init) => fetch(url, init),
+    store: verifier.localStorageStore(() => globalThis.localStorage),
+    now: () => Date.now(),
+    withSequenceLock: (channel, action) => {
+      // Fail closed without Web Locks; never fall back to unserialized history updates.
+      if (typeof globalThis.navigator?.locks?.request !== "function") throw new verifier.ReleaseVerificationError("locking-unavailable");
+      return navigator.locks.request("mcu.release.highWater.v1:" + channel, action);
+    },
+    subtle: globalThis.crypto?.subtle,
+  }) : null;
   function releaseUrl(file, checksum) {
     const url = new URL(file, manifestUrl);
     if (checksum) url.searchParams.set("sha256", checksum.toLowerCase());
@@ -31,7 +30,8 @@
       return response;
     });
   }
-  const refresh = () => request(manifestUrl, "no-store").then((response) => response.json()).then(checkedManifest);
+  const refresh = () => client ? client.refresh()
+    : Promise.reject(new Error("Automatic release verification is unavailable."));
   const latest = refresh();
   function fill(data) {
     const date = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
@@ -57,14 +57,6 @@
     for (const node of document.querySelectorAll("[data-release-loading]")) node.hidden = true;
     for (const node of document.querySelectorAll("[data-release-error]")) node.hidden = false;
   });
-  async function workbook(data) {
-    if (!globalThis.crypto?.subtle) throw new Error("Use HTTPS or localhost for the automatic download, or select a local workbook.");
-    const response = await request(releaseUrl(data.file, data.sha256));
-    const bytes = await response.arrayBuffer();
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
-    if (hash !== data.sha256.toLowerCase()) throw new Error("The workbook checksum did not match. Select a trusted local copy.");
-    return new File([bytes], data.file, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-  }
   async function configureIssues() {
     try {
       const config = await request(new URL("site-config.json", location.href)).then((response) => response.json());
@@ -82,7 +74,7 @@
   async function latestWorkbook() {
     const data = await refresh();
     fill(data);
-    return workbook(data);
+    return client.workbook(data);
   }
   window.CommunityRelease = Object.freeze({ latest, latestWorkbook });
 })();

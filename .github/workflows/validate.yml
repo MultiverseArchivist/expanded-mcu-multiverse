@@ -1,0 +1,294 @@
+name: Public release validation
+# Only a separately approved maintainer push can run, in the canonical repository or one named private test repository.
+# No pull_request, pull_request_target, workflow_run, dispatch or schedule trigger.
+on:
+  push:
+    branches: ['release/v3.2.0']
+permissions:
+  contents: read
+concurrency:
+  group: sec01d-v320-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  authorization:
+    name: Verify release authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require approved repository, exact maintainer and approved commit
+        shell: bash
+        env:
+          APPROVED_ACTOR: ${{ vars.MCU_APPROVED_ACTOR }}
+          APPROVED_SHA: ${{ vars.MCU_APPROVED_RELEASE_SHA }}
+          APPROVED_MANIFEST: ${{ vars.MCU_APPROVED_MANIFEST_SHA256 }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DELETED: ${{ github.event.deleted }}
+          PRIVATE_TEST_REPOSITORY: ${{ vars.MCU_PRIVATE_TEST_REPOSITORY }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          # The public repository, or the one private test repository named in the Owner's settings.
+          if [[ "${GITHUB_REPOSITORY,,}" != multiversearchivist/expanded-mcu-multiverse ]]; then
+            [[ "$REPOSITORY_PRIVATE" == true && -n "$PRIVATE_TEST_REPOSITORY" && "$GITHUB_REPOSITORY" == "$PRIVATE_TEST_REPOSITORY" ]]
+          fi
+          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/release/v3.2.0 && "$DELETED" == false ]]
+          [[ -n "$APPROVED_ACTOR" && "$GITHUB_ACTOR" == "$APPROVED_ACTOR" && "$TRIGGERING_ACTOR" == "$APPROVED_ACTOR" ]]
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$APPROVED_SHA" ]]
+          [[ "$APPROVED_MANIFEST" =~ ^[0-9a-f]{64}$ ]]
+  static-and-offline:
+    name: Strict static and offline validation
+    needs: authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require approved manifest and strict publication PASS
+        env:
+          APPROVED_MANIFEST: ${{ vars.MCU_APPROVED_MANIFEST_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          printf '%s  SHA256SUMS.txt\n' "$APPROVED_MANIFEST" | sha256sum -c -
+          python3 -B tools/validation/validate.py --approved-manifest-sha256 "$APPROVED_MANIFEST" > "$RUNNER_TEMP/strict-gate.json"
+          cat "$RUNNER_TEMP/strict-gate.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("status")=="PASS" and r.get("mode")=="publication" else 1)' "$RUNNER_TEMP/strict-gate.json"
+      - name: Test environment guard without browsers
+        run: python3 -B tools/validation/test_browser_guard.py
+      - name: Test browser monitor rules without browsers
+        run: python3 -B tools/validation/test_browser_observer.py
+      - name: Successor gate and HTTPS offline controls
+        run: python3 -B tools/validation/test_successor_controls.py
+      - name: Method A alignment, distribution and licensing controls
+        run: python3 -B tools/validation/test_method_a_alignment.py
+      - name: C-8 and DEF001 offline guards
+        run: python3 -B tools/validation/test_c8_def001.py
+      - name: Signed release verifier and freshness controls
+        run: node --test tools/validation/test_release_verifier.mjs
+      - name: Historical gate rejections with a disposable fixture
+        run: python3 -B tools/validation/test_gate.py
+      - name: Historical ID transitions with a disposable fixture
+        run: python3 -B tools/validation/integration_transition.py --results "$RUNNER_TEMP/historical-transitions.json"
+      - name: Check JavaScript syntax
+        run: find docs -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Historical migration and invalid-input regression (scoped)
+        run: python3 -B tools/validation/offline_historical.py "$RUNNER_TEMP/historical-offline.json"
+  browser:
+    name: Isolated trusted Chromium and Firefox validation
+    needs: [authorization, static-and-offline]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Require separate browser execution approval for exact commit
+        shell: bash
+        env:
+          APPROVED_BROWSER_SHA: ${{ vars.MCU_APPROVED_BROWSER_SHA }}
+          AUTHORIZATION: ${{ vars.MCU_BROWSER_AUTHORIZATION }}
+          ISOLATION_CONFIRMED: ${{ vars.MCU_BROWSER_ISOLATION_CONFIRMED }}
+          TARGET_SHA: ${{ vars.MCU_APPROVED_TARGET_SHA256 }}
+          BROWSER_MANIFEST: ${{ vars.MCU_APPROVED_BROWSER_MANIFEST_SHA256 }}
+          BROWSER_CACHE: ${{ vars.MCU_APPROVED_BROWSER_CACHE_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_BROWSER_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$APPROVED_BROWSER_SHA" ]]
+          [[ "$AUTHORIZATION" =~ ^[A-Za-z0-9._-]{1,80}$ && "$ISOLATION_CONFIRMED" == yes ]]
+          [[ "${AUTHORIZATION,,}" != placeholder && "${AUTHORIZATION,,}" != pending && "${AUTHORIZATION,,}" != none && "${AUTHORIZATION,,}" != test ]]
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{64}$ && "$BROWSER_MANIFEST" =~ ^[0-9a-f]{64}$ && "$BROWSER_CACHE" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck exact publication candidate before provisioning
+        env:
+          APPROVED_MANIFEST: ${{ vars.MCU_APPROVED_MANIFEST_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          printf '%s  SHA256SUMS.txt\n' "$APPROVED_MANIFEST" | sha256sum -c -
+          python3 -B tools/validation/validate.py --approved-manifest-sha256 "$APPROVED_MANIFEST" > "$RUNNER_TEMP/strict-browser-gate.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("status")=="PASS" and r.get("mode")=="publication" else 1)' "$RUNNER_TEMP/strict-browser-gate.json"
+      - name: Provision locked browsers as dedicated unprivileged account
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK=/var/tmp/mcu-sec01d
+          [[ ! -e "$WORK" ]]
+          if getent passwd mcu-browser >/dev/null; then exit 1; fi
+          sudo install -d -m 0755 "$WORK" "$WORK/repo"
+          sudo useradd --user-group --create-home --home-dir "$WORK/home" --shell /usr/sbin/nologin mcu-browser
+          sudo chmod 0700 "$WORK/home"
+          sudo install -d -o mcu-browser -g mcu-browser -m 0700 "$WORK/env" "$WORK/browsers" "$WORK/results" "$WORK/tmp"
+          git archive "$GITHUB_SHA" | sudo tar -x --no-same-owner --no-same-permissions -C "$WORK/repo"
+          sudo chown -R root:root "$WORK/repo"
+          sudo chmod -R a+rX,a-w "$WORK/repo"
+          as_test() { sudo -u mcu-browser -- env -i HOME="$WORK/home" PATH=/usr/bin:/bin LANG=C.UTF-8 TMPDIR="$WORK/tmp" PYTHONNOUSERSITE=1 PLAYWRIGHT_BROWSERS_PATH="$WORK/browsers" "$@"; }
+          as_test /usr/bin/python3.12 -m venv "$WORK/env/venv"
+          as_test "$WORK/env/venv/bin/python" -m pip install --disable-pip-version-check --no-input --no-cache-dir --index-url https://pypi.org/simple --require-hashes --only-binary=:all: -r "$WORK/repo/tools/validation/requirements-browser.txt"
+          as_test "$WORK/env/venv/bin/python" -m pip check
+          # No automatic elevated install-deps or custom browser executables.
+          as_test "$WORK/env/venv/bin/python" -m playwright install chromium firefox
+          sudo chown -R root:root "$WORK/env" "$WORK/browsers"
+          sudo chmod -R a+rX,a-w "$WORK/env" "$WORK/browsers"
+      - name: Let only the locked browsers build their own sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Ubuntu 24.04 blocks unprivileged user namespaces, which the browser sandboxes need. This follows
+          # Chromium's documented remedy: a profile for these exact files, not a system-wide change or --no-sandbox.
+          if [[ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" == 1 ]]; then
+            printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
+              'profile mcu-test-browsers /var/tmp/mcu-sec01d/browsers/{chromium-1255,chromium_headless_shell-1255,firefox-1572}/** flags=(unconfined) {' '  userns,' '}' \
+              | sudo tee /etc/apparmor.d/mcu-test-browsers >/dev/null
+            sudo apparmor_parser -r /etc/apparmor.d/mcu-test-browsers
+          fi
+      - name: Create disposable loopback test trust
+        shell: bash
+        env:
+          AUTHORIZATION: ${{ vars.MCU_BROWSER_AUTHORIZATION }}
+          MANIFEST_SHA: ${{ vars.MCU_APPROVED_MANIFEST_SHA256 }}
+        run: |
+          set -euo pipefail
+          WORK=/var/tmp/mcu-sec01d
+          # Loopback-only certificates for this run. No release signing key is created, used or requested.
+          sudo /usr/bin/python3.12 -B "$WORK/repo/tools/validation/disposable_tls.py" prepare --trust "$WORK/trust" --account mcu-browser --authorization "$AUTHORIZATION" --manifest-sha256 "$MANIFEST_SHA"
+      - name: Run focused acceptance in loopback-only namespace
+        shell: bash
+        env:
+          AUTHORIZATION: ${{ vars.MCU_BROWSER_AUTHORIZATION }}
+          MANIFEST_SHA: ${{ vars.MCU_APPROVED_MANIFEST_SHA256 }}
+          TARGET_SHA: ${{ vars.MCU_APPROVED_TARGET_SHA256 }}
+          BROWSER_MANIFEST: ${{ vars.MCU_APPROVED_BROWSER_MANIFEST_SHA256 }}
+          BROWSER_CACHE: ${{ vars.MCU_APPROVED_BROWSER_CACHE_SHA256 }}
+        run: |
+          set -euo pipefail
+          WORK=/var/tmp/mcu-sec01d
+          # Linux counts the traffic of a network namespace for every process in it. These counters start at zero with
+          # the namespace, need no extra software, and the test account cannot change them. They give totals only.
+          OBS="$(mktemp -d)"
+          WATCH="Ip.OutNoRoutes Ip6OutNoRoutes Udp.OutDatagrams Udp6OutDatagrams UdpLite.OutDatagrams UdpLite6OutDatagrams Icmp.OutMsgs Icmp6OutMsgs"
+          counters() {
+            sudo ip netns exec "$1" cat /proc/net/snmp | awk '{p=$1; if (p==last) {split(head,n," "); sub(":","",p); for (i=2;i<=NF;i++) print p "." n[i], $i; last=""} else {last=p; head=$0}}'
+            sudo ip netns exec "$1" sh -c 'if [ -e /proc/net/snmp6 ]; then cat /proc/net/snmp6; fi' | awk '{print $1, $2}'
+          }
+          value() { awk -v k="$2" '$1==k {v=$2} END {print v+0}' "$1"; }
+          open_network() {
+            # Name lookups go to loopback, where nothing answers, so each one is refused and counted.
+            sudo install -d -m 0755 "/etc/netns/$1"
+            echo 'nameserver 127.0.0.1' | sudo tee "/etc/netns/$1/resolv.conf" >/dev/null
+            printf '%s\n' 'passwd: files' 'group: files' 'shadow: files' 'hosts: files dns' | sudo tee "/etc/netns/$1/nsswitch.conf" >/dev/null
+            printf '%s localhost %s\n' 127.0.0.1 "$(hostname)" ::1 "$(hostname)" | sudo tee "/etc/netns/$1/hosts" >/dev/null
+            sudo ip netns add "$1"
+            sudo ip -n "$1" link set lo up
+            # Chromium tests for IPv6 by opening, without sending, a UDP socket to this one address. Refuse exactly that with
+            # a different error, which Linux does not count. TCP to it, and anything to any other address, is still counted.
+            if sudo ip netns exec "$1" test -e /proc/net/snmp6; then sudo ip -n "$1" -6 rule add prohibit to 2001:4860:4860::8888 ipproto udp dport 443; fi
+            counters "$1" > "$OBS/$1.start"
+            [[ "$(value "$OBS/$1.start" Ip.DefaultTTL)" -gt 0 ]] || { echo "HOLD: network counters unavailable"; exit 1; }
+          }
+          close_network() { sudo ip netns del "$1"; sudo rm -r "/etc/netns/$1"; }
+          # After each program: every process of the test account has ended, only loopback exists, and no outside attempt was counted.
+          quiet() {
+            for _ in $(seq 20); do pgrep -u mcu-browser >/dev/null || break; sleep 0.5; done
+            if pgrep -l -u mcu-browser; then echo "HOLD: processes still running after $1"; exit 1; fi
+            [[ "$(sudo ip -n mcu-sec01d -o link show up | awk -F': ' '{print $2}')" == lo ]] || { echo "HOLD: unexpected network interface after $1"; exit 1; }
+            if { sudo ip -n mcu-sec01d route show table all; sudo ip -n mcu-sec01d -6 route show table all; } 2>/dev/null | grep -v ' dev lo '; then echo "HOLD: unexpected route after $1"; exit 1; fi
+            counters mcu-sec01d > "$OBS/now"
+            for KEY in $WATCH; do
+              [[ "$(value "$OBS/now" "$KEY")" == "$(value "$OBS/mcu-sec01d.start" "$KEY")" ]] || { echo "HOLD: $KEY rose to $(value "$OBS/now" "$KEY") after $1"; exit 1; }
+            done
+            echo "network after $1: 0 outside attempts, UDP or ICMP messages counted; TCP connections inside loopback $(value "$OBS/now" Tcp.ActiveOpens), refused $(value "$OBS/now" Tcp.AttemptFails)"
+          }
+          # Deliberate attempts from a detached background process of the test account. Each must fail and be counted.
+          control() {
+            local BEFORE AFTER KEY CASE OUT
+            for CASE in tcp4:Ip.OutNoRoutes udp4:Ip.OutNoRoutes dns:Udp.OutDatagrams tcp6:Ip6OutNoRoutes udp6:Ip6OutNoRoutes; do
+              KEY="${CASE#*:}"; CASE="${CASE%%:*}"
+              if [[ "$CASE" == *6 ]] && ! grep -q '^Ip6OutNoRoutes ' "$OBS/$1.start"; then echo "control $1 $CASE: this system has no IPv6"; continue; fi
+              counters "$1" > "$OBS/before"
+              OUT="$(sudo ip netns exec "$1" runuser -u mcu-browser -- setpriv --no-new-privs env -i PATH=/usr/bin:/bin /usr/bin/python3.12 -I -c '
+          import os, socket, sys
+          if os.fork(): os.wait(); sys.exit()
+          os.setsid()
+          case = sys.argv[1]
+          try:
+              if case == "dns": socket.getaddrinfo("control.invalid", 443)
+              else:
+                  s = socket.socket(socket.AF_INET6 if case[3] == "6" else socket.AF_INET, socket.SOCK_STREAM if case[:3] == "tcp" else socket.SOCK_DGRAM)
+                  s.settimeout(5)
+                  s.connect(("2001:db8::1" if case[3] == "6" else "192.0.2.1", 443))
+              print("NOT REFUSED")
+          except OSError as error: print("refused:", error)
+          ' "$CASE")"
+              counters "$1" > "$OBS/after"
+              BEFORE="$(value "$OBS/before" "$KEY")"; AFTER="$(value "$OBS/after" "$KEY")"
+              echo "control $1 $CASE: $OUT; $KEY $BEFORE to $AFTER"
+              [[ "$OUT" == refused:* && "$AFTER" -gt "$BEFORE" ]] || { echo "HOLD: the counters missed a deliberate attempt"; exit 1; }
+            done
+          }
+          # Prove the counters on a separate throwaway namespace before any browser starts.
+          trap 'close_network mcu-control' EXIT
+          open_network mcu-control
+          control mcu-control
+          close_network mcu-control
+          # Keep the final readings even when a test stops the job.
+          trap 'echo "final network counters:"; counters mcu-sec01d | awk "\$2 != 0" | paste -sd ";" || true; close_network mcu-sec01d' EXIT
+          open_network mcu-sec01d
+          isolated() {
+            sudo ip netns exec mcu-sec01d runuser -u mcu-browser -- setpriv --no-new-privs env -i \
+              HOME="$WORK/home" PATH=/usr/bin:/bin LANG=C.UTF-8 TMPDIR="$WORK/tmp" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
+              PLAYWRIGHT_BROWSERS_PATH="$WORK/browsers" PLAYWRIGHT_FIREFOX_POLICIES_JSON="$WORK/trust/firefox_policies.json" MCU_TEST_MODE=hosted-maintainer MCU_TEST_ISOLATION_CONFIRMED=yes \
+              MCU_TEST_AUTHORIZATION="$AUTHORIZATION" MCU_TEST_MANIFEST_SHA256="$MANIFEST_SHA" MCU_TEST_TARGET_SHA256="$TARGET_SHA" \
+              MCU_TEST_BROWSER_MANIFEST_SHA256="$BROWSER_MANIFEST" MCU_TEST_CACHE_SHA256="$BROWSER_CACHE" \
+              "$WORK/env/venv/bin/python" -B "$WORK/repo/tools/validation/$1" "${@:2}"
+          }
+          pin() { awk -v e="$1" -v c="$2" '$1 == e && $2 == c {print $3}' "$WORK/trust/pins.txt"; }
+          for ENGINE in chromium firefox; do
+            RECEIPT=(--tls-receipt "$WORK/trust/trusted/receipt-$ENGINE.json" --tls-receipt-sha256 "$(pin "$ENGINE" trusted)")
+            # First the monitor must catch and stop one harmless deliberate request, or nothing else runs.
+            isolated browser_privacy_probe.py --engine "$ENGINE" "${RECEIPT[@]}" --output "$WORK/results/privacy-$ENGINE.json"
+            quiet "$ENGINE privacy control"
+            # The browser must accept the disposable certificate and reject three bad ones.
+            for CASE in trusted untrusted-ca wrong-san expired-leaf; do
+              isolated browser_tls_probe.py --engine "$ENGINE" --case "$CASE" --tls-receipt "$WORK/trust/$CASE/receipt-$ENGINE.json" --tls-receipt-sha256 "$(pin "$ENGINE" "$CASE")" --output "$WORK/results/tls-$ENGINE-$CASE.json"
+              quiet "$ENGINE TLS $CASE"
+              echo "$ENGINE TLS $CASE PASS"
+            done
+            isolated browser_target_probe.py --engine "$ENGINE" "${RECEIPT[@]}" --output "$WORK/results/target-$ENGINE.json"
+            quiet "$ENGINE altered workbooks"
+            isolated release_browser.py --root "$WORK/repo" --output "$WORK/results" --engine "$ENGINE" "${RECEIPT[@]}"
+            quiet "$ENGINE migration"
+            sudo -u mcu-browser -- /usr/bin/python3.12 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("target_sha256")==sys.argv[2] and len(r.get("tests",[]))==2 and all(t.get("status")=="PASS" for t in r["tests"]) and "browser_runtime" in r else 1)' "$WORK/results/$ENGINE/results.json" "$TARGET_SHA"
+            # Public Actions logs contain only synthetic result status and approved artifact/runtime hashes.
+            sudo -u mcu-browser -- /usr/bin/python3.12 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({"engine":r["engine"],"target_sha256":r["target_sha256"],"distribution_sha256":r["distribution_sha256"],"repository_manifest_sha256":r["environment_preflight"]["repository_manifest_sha256"],"browser_manifest_sha256":r["environment_preflight"]["browser_manifest_sha256"],"cache_inventory_sha256":r["environment_preflight"]["cache_inventory_sha256"],"packages":r["environment_preflight"]["packages"],"browser_runtime":r["browser_runtime"],"tests":[{k:t[k] for k in ("test","status","output_sha256","report_sha256")} for t in r["tests"]]},sort_keys=True))' "$WORK/results/$ENGINE/results.json"
+          done
+          # The counters must still work in the tested namespace itself. This ends the record.
+          control mcu-sec01d
+      - name: Remove disposable test trust
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK=/var/tmp/mcu-sec01d
+          if [[ -e "$WORK/trust" ]]; then sudo /usr/bin/python3.12 -B "$WORK/repo/tools/validation/disposable_tls.py" destroy --trust "$WORK/trust" --account mcu-browser; fi
+  release-acceptance:
+    name: SEC-01D strict release acceptance
+    needs: [authorization, static-and-offline, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Reject failure, cancellation or skipped prerequisite
+        shell: bash
+        env:
+          AUTH_RESULT: ${{ needs.authorization.result }}
+          STATIC_RESULT: ${{ needs.static-and-offline.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          set -euo pipefail
+          [[ "$AUTH_RESULT" == success && "$STATIC_RESULT" == success && "$BROWSER_RESULT" == success ]]

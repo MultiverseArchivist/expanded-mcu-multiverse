@@ -8,8 +8,9 @@
     <meta name="description" content="A release-order MCU and multiverse marathon tracker. Download the Community Edition or upgrade your existing workbook.">
     <title>Expanded MCU Multiverse · Community Edition</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=676e2b512c0bd874">
-    <link rel="stylesheet" href="assets/site.css?v=602cd95cb21719ab">
-    <script defer src="assets/site.js?v=d4d7815b91ce9d96"></script>
+    <link rel="stylesheet" href="assets/site.css?v=e0cc961512ccd7de">
+    <script defer src="assets/release-verifier.js?v=b75d719bc62c683a"></script>
+    <script defer src="assets/site.js?v=1f4a5cd478f10748"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -18,13 +19,12 @@
         <a class="brand" href="./" aria-label="Expanded MCU Multiverse home"><span class="mark" aria-hidden="true"></span> Expanded MCU <span>Multiverse</span></a>
         <nav aria-label="Main navigation">
           <a href="./" aria-current="page">Home</a>
-          <a href="#download">Download</a>
+          <a href="./#download">Download</a>
           <a href="update.html">Update Workbook</a>
-          <a href="#getting-started">Getting Started</a>
-          <a href="#methodology">Methodology</a>
-          <a href="#release-history">Release History</a>
-          <a href="#about">About</a>
-          <a href="#report">Report an Issue</a>
+          <a href="getting-started.html">Getting Started</a>
+          <a href="methodology.html">Methodology</a>
+          <a href="changelog.html">Release History</a>
+          <a href="./#report">Report an Issue</a>
         </nav>
       </div>
     </header>
@@ -34,46 +34,48 @@
           <div>
             <p class="eyebrow">Community Edition / v3.2.0</p>
             <h1>Expanded MCU<br><span>Multiverse</span></h1>
-            <p class="intro">A release-order tracker for the MCU and its connected realities. Follow films, episodes, comics, and extras, and pick up your marathon where you left off.</p>
+            <p class="intro">A free release-order workbook for the MCU and its connected realities. Track films, episodes, comics and extras at your own pace.</p>
             <div class="actions">
-              <a class="button primary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Community_v3.2.0_Workbook_Only.zip">Download Community Edition v3.2.0 (ZIP) <span aria-hidden="true">↓</span></a>
-              <a class="button secondary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx">Workbook Only (XLSX) <span aria-hidden="true">↓</span></a>
+              <a class="button primary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Community_v3.2.0_Workbook_Only.zip">Download free v3.2.0 (ZIP) <span aria-hidden="true">↓</span></a>
+              <a class="button secondary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx">Workbook only (XLSX) <span aria-hidden="true">↓</span></a>
+              <a class="button secondary" href="update.html">Update existing workbook <span aria-hidden="true">→</span></a>
             </div>
-            <p class="muted micro">Standalone workbook release · December 18, 2026 · Excel and LibreOffice Calc qualified.</p>
-            <p class="muted micro">Automatic upgrading to v3.2.0 is not supported. <a href="update.html">Update an existing workbook to integrated v3.1.0</a>.</p>
+            <p class="muted micro">Standalone workbook release · December 18, 2026 · Qualified in desktop Excel and LibreOffice Calc.</p>
           </div>
           <aside class="inventory" aria-labelledby="inventory-title">
             <h2 id="inventory-title">Community inventory</h2>
             <dl class="stats">
               <div>
-                <dt>Main entries</dt><dd>732</dd>
+                <dt>Main entries</dt><dd data-release="main">732</dd>
               </div>
               <div>
-                <dt>Optional</dt><dd>115</dd>
+                <dt>Optional &amp; excluded</dt><dd data-release="optional">115</dd>
               </div>
               <div>
-                <dt>Documentaries &amp; extras</dt><dd>147</dd>
+                <dt>Documentaries &amp; extras</dt><dd data-release="documentary">147</dd>
               </div>
               <div>
-                <dt>Future projects</dt><dd>18</dd>
+                <dt>Future projects</dt><dd data-release="future">18</dd>
               </div>
             </dl>
-            <p class="muted micro">1,012 catalog records · 986 actionable released records. Eight historical reference records are not viewing obligations; Future projects are separate.</p>
+            <p class="muted micro">1,012 catalog records · 986 actionable released records. Eight historical reference records are not viewing obligations; future projects are separate.</p>
           </aside>
         </div>
       </section>
       <div class="shell sections">
         <section id="download" class="band">
           <div>
-            <h2>Start a new marathon</h2><p>Choose the v3.2.0 ZIP with the workbook, setup notes, license and checksums, or download the same workbook directly. Save a working copy before recording your progress.</p>
+            <h2>Start a new marathon</h2><p>New here? Choose the v3.2.0 ZIP with the workbook, setup notes, license and checksums, or download the same XLSX workbook directly. Open it in Excel or LibreOffice Calc and save a working copy before tracking progress.</p>
           </div>
-          <div class="stack">
-            <a class="button primary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Community_v3.2.0_Workbook_Only.zip">Get Community Edition v3.2.0 (ZIP) <span aria-hidden="true">↓</span></a>
-            <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx">Download Workbook Only v3.2.0 (XLSX)</a>
+          <div class="stack" id="manual-download">
+            <a class="button primary" href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Community_v3.2.0_Workbook_Only.zip">Download standalone v3.2.0 (ZIP) <span aria-hidden="true">↓</span></a>
+            <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx">Download standalone v3.2.0 workbook only (XLSX)</a>
+            <a href="getting-started.html#verify-download">Check your download</a>
           </div>
           <div>
-            <p><strong>Integrated v3.1.0 (November 30, 2026)</strong> — includes the existing offline updater and setup guide.</p>
-            <p><a href="releases/MCU_Community_v3.1.0_Distribution.zip?sha256=2cc956f506224411a5efd1ca6474b4a93a38fff21d2e89cbf25bdd9eeb238489" download>Download integrated v3.1.0 distribution ZIP</a> · <a href="releases/MCU_Expanded_Multiverse_Community_v3.1.0_301018NOV26_CST.xlsx?sha256=187a7ccb869321a0d9581e6819f742e7485de06088c6d49ca925f84978f41758" download>v3.1.0 workbook only</a></p>
+            <h3>Integrated packages with the offline updater</h3>
+            <p><strong>v3.2.0 integrated package</strong> — the same workbook with the offline updater and guide. <a href="releases/MCU_Community_v3.2.0_Distribution.zip?sha256=c267a53623f44895325437f5b0920f8f34876ccdb08a49e6e07ac4cf3df99dd4" download>Download the integrated package (ZIP)</a></p>
+            <p><strong>v3.1.0 integrated package (November 30, 2026)</strong> — <a href="releases/MCU_Community_v3.1.0_Distribution.zip?sha256=2cc956f506224411a5efd1ca6474b4a93a38fff21d2e89cbf25bdd9eeb238489" download>distribution ZIP</a> · <a href="releases/MCU_Expanded_Multiverse_Community_v3.1.0_301018NOV26_CST.xlsx?sha256=187a7ccb869321a0d9581e6819f742e7485de06088c6d49ca925f84978f41758" download>v3.1.0 workbook only</a></p>
           </div>
         </section>
         <section id="getting-started" class="section">
@@ -86,7 +88,7 @@
               <h3>Track your progress</h3><p>Set status, enter a completion date, and optionally rate the entry. The dashboard summarizes your progress by franchise and continuity.</p>
             </article>
             <article>
-              <h3>Keep your place</h3><p>Keep your existing workbook and backups. The integrated updater carries supported progress by permanent ID to v3.1.0; it is not qualified for v3.2.0.</p><a href="update.html">Open the v3.1.0 workbook updater</a>
+              <h3>Keep your place</h3><p>Upgrade from v3.0.0 or v3.1.0 by permanent ID to carry status, ratings, and completion dates into a fresh v3.2.0 workbook. Already on v3.2.0? No upgrade is needed.</p><a href="update.html">Open the workbook updater</a>
             </article>
           </div>
           <p><a href="getting-started.html">Read the setup and compatibility guide</a></p>
@@ -96,9 +98,10 @@
             <h2>Release order</h2><p>Main follows original public release order, generally using U.S. dates. Optional stories, documentaries, and announced projects have their own worksheets.</p><p><a href="methodology.html">How entries and sources are evaluated</a></p>
           </div>
           <div>
-            <h2>Spreadsheet compatibility</h2><p>Macro-free XLSX. Standalone v3.2.0 qualified in desktop Excel 365 version 2611 and LibreOffice Calc 26.8.3.1. Other versions are unverified.</p>
+            <h2>Spreadsheet compatibility</h2><p>Macro-free <span data-release="format">XLSX</span>. Tested in <span data-release="tested">Microsoft Excel for Microsoft 365 Version 2611 (Build 16.0.20625.20232), 64-bit; LibreOffice Calc 26.8.3.1 (Windows x86-64)</span>. <span data-release="excel">Keep Ratings Insights column O minimally visible; Excel may round 0.1 to approximately 0.09. In Calc, type ISO dates without a leading apostrophe. Pasting may bypass validation; check Link Integrity. Excel for the web, mobile editors, other versions and untested mixed-application save sequences are not certified.</span></p>
           </div>
         </section>
+        <p class="muted micro">The v3.2.0 inventory contains 1,012 permanent records: 994 released records (986 actionable and eight historical references) and 18 future records. Historical references do not count toward marathon obligations.</p>
         <section id="release-history" class="section">
           <h2>Release History</h2>
           <div class="band">
@@ -108,7 +111,10 @@
             <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/tag/v3.2.0-workbook">Read v3.2.0 release notes</a>
           </div>
           <details>
-            <summary>v3.2.0 download checksums (SHA-256)</summary><p>Workbook <code>8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad</code></p><p>Workbook package ZIP <code>efa2d4da95e6feeacf4f9ecc95f426d468d086993c325de4272a2f4a2da251a0</code></p>
+            <summary>Standalone v3.2.0 checksums (SHA-256)</summary><p>Workbook <code>8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad</code></p><p>Workbook package ZIP <code>efa2d4da95e6feeacf4f9ecc95f426d468d086993c325de4272a2f4a2da251a0</code></p>
+          </details>
+          <details>
+            <summary>Integrated v3.2.0 package checksum (SHA-256)</summary><p>Package ZIP <code>c267a53623f44895325437f5b0920f8f34876ccdb08a49e6e07ac4cf3df99dd4</code></p><p>It contains the same workbook as the standalone release. <a href="releases/v3.2.0.md">Release notes</a></p>
           </details>
           <p><a href="releases/v3.1.0.md">Integrated v3.1.0 release notes</a> · <a href="releases/v3.0.0.md">v3.0.0 release notes</a></p>
           <p><a href="changelog.html">View the public changelog</a></p>
@@ -116,25 +122,25 @@
         <section id="about" class="section">
           <h2>About</h2>
           <p>Maintained by The Multiverse Archivist. <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse">Project repository</a></p>
-          <p><a href="licenses/CC-BY-NC-SA-4.0.txt">Workbook and documentation license</a> · <a href="licenses/MIT.txt">Website and updater code license</a></p>
+          <p><a href="licenses/CC-BY-NC-SA-4.0.txt">Workbook and documentation license</a> · <a href="licenses/MIT.txt">Website and updater code license</a> · <a href="vendor/JSZip-LICENSE.markdown">JSZip license</a> · <a href="vendor/THIRD_PARTY_NOTICES.md">Bundled third-party notices</a></p>
           <p>An independent fan project. Marvel, Disney, ABC, and listed providers do not sponsor or endorse it. Names and trademarks belong to their respective owners.</p>
-          <h3>Development transparency</h3>
-          <p>The Expanded MCU Multiverse Tracker is independently maintained and developed with assistance from AI tools, including OpenAI’s ChatGPT. AI assisted with research, spreadsheet development, automation, documentation, and quality assurance. The maintainer directs project scope, inclusion criteria, editorial decisions, and release approval.</p><p>Research is checked against published sources where possible. The workbook flags uncertainty, and community corrections are welcome.</p>
+          <details><summary>Development transparency</summary>
+          <p>The Expanded MCU Multiverse Tracker is independently maintained and developed with assistance from AI tools, including OpenAI’s ChatGPT. AI assisted with research, spreadsheet development, automation, documentation, and quality assurance. The maintainer directs project scope, inclusion criteria, editorial decisions, and release approval.</p><p>Research is checked against published sources where possible. The workbook flags uncertainty, and community corrections are welcome.</p></details>
         </section>
         <section id="report" class="section">
-          <h2>Report an Issue</h2><p>Use <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues">GitHub Issues</a> to send corrections, bug reports, or suggestions.</p>
+          <h2>Report an Issue</h2><p>Choose a content correction, workbook or website bug, or feature suggestion. These open public <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues">GitHub Issues</a>; a GitHub account is needed to post.</p>
           <div class="actions">
             <a data-issue-link="content-correction.md" hidden>Report a content correction</a>
-            <a data-issue-link="workbook-bug.md" hidden>Report a workbook bug</a>
+            <a data-issue-link="workbook-bug.md" hidden>Report a workbook or website bug</a>
             <a data-issue-link="feature-request.md" hidden>Suggest a feature</a>
           </div>
-          <p class="muted">Include the workbook version, worksheet, title or permanent ID if available, and a source or steps to reproduce. Remove personal progress and private links from shared examples.</p>
+          <p class="muted">Include the version, affected entry or page, and a public source or reproduction steps. Never attach your personal workbook or unredacted migration report. For security concerns, use the <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/security/advisories">Security advisories page</a>; if private reporting is unavailable, ask only for a private route without details.</p>
         </section>
       </div>
     </main>
     <footer class="site-footer">
       <div class="shell">
-        <a href="#main">Back to top</a><p>Expanded MCU Multiverse · © 2026 The Multiverse Archivist</p>
+        <a href="#main">Back to top</a><a href="#about">About &amp; licenses</a><a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/blob/main/ACCESSIBILITY.md">Accessibility</a><p>Expanded MCU Multiverse · © 2026 The Multiverse Archivist</p>
       </div>
     </footer>
   </body>
