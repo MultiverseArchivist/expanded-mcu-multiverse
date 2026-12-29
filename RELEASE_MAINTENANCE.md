@@ -1,24 +1,55 @@
-# Refresh a release
+# Release a new edition
 
-1. Copy the approved blank-progress Community XLSX, public distribution ZIP, and public release notes Markdown into `docs/releases/`. Keep private workbooks and internal material outside this repository. Use filenames made from letters, digits, periods, underscores, and hyphens.
-2. Update `docs/releases/latest.json` in the same change. Set `version`, `releaseDate` (YYYY-MM-DD), inventory counts, workbook filename and SHA-256, ZIP filename and SHA-256, compatibility details, and the release-notes filename. In the same change, update the built-in official workbook identity: `OFFICIAL_TARGET` in `docs/assets/update.js`, and `OFFICIAL_TARGET_VERSION` and `OFFICIAL_TARGET_SHA256` in `docs/offline/migrate_progress.py`. Update the version named in the updater page and messages, the package link and checksum on the homepage and changelog, and the offline updater checksum in the release notes and updater page. `test_method_a_alignment.py` fails if any of these disagree. The site does not read this manifest while signing is deferred; the release checks do. The staged manifest may use a package date only in an isolated candidate. Before publication set releaseDate to the actual approved publication date; record the workbook build DTG separately in the release notes. Never deploy a pending candidate as latest.
-3. Run `python3 tools/fingerprint_assets.py` after changes to HTML, JavaScript, CSS, the favicon, or the bundled library. Then run `python3 tools/fingerprint_assets.py --check` before packaging. Commit the refreshed HTML and asset files together. Each URL fingerprint is calculated from the asset bytes, so edits refresh the resource even when the public version is unchanged. GitHub Pages serves the generated HTML directly. Visitors need no Python installation.
-4. Verify both manifest hashes against the committed files, run the browser acceptance checklist, and confirm navigation under the repository path. The updater revalidates its cached workbook on every attempt. The workbook URL includes the checksum, and both updaters verify SHA-256 before migration. The Download section publishes both checksums.
-5. Keep prior public release notes for historical reference and add any historic entries to `docs/changelog.html`. Current release details are written in the pages. Refresh the repository README when the public scope or instructions change.
-6. To update JSZip, replace the local versioned file and its exact license notice, and authenticate bundled components and their applicable notices before approval, update the script path in `docs/update.html`, refresh its fingerprint, and rerun the migration and browser tests. Keep the Python alternative and its guide in `docs/offline/`.
+Publishing, signing and creating a key are each the Owner's decision. Preparing a candidate approves nothing.
 
-For rollback restore the prior accepted tree, not only the manifest; follow [Deployment and rollback](DEPLOYMENT.md). GitHub Pages serves the repository files without a backend.
+## 1. Prepare the files
+
+1. Copy the approved blank-progress Community workbook and its public release notes into `docs/releases/`. Keep private workbooks and internal material outside this repository. Use file names made from letters, digits, periods, underscores and hyphens.
+2. Update the official workbook's identity in both updaters. They must agree:
+   - `docs/assets/update.js`: `OFFICIAL_TARGET` (file, size, SHA-256) and the `SIGNED_LIST` and `SIGNATURE` file names.
+   - `docs/offline/migrate_progress.py`: `OFFICIAL_TARGET_VERSION`, `OFFICIAL_TARGET_FILE` and `OFFICIAL_TARGET_SHA256`.
+3. Update the version and workbook fingerprint in the pages, guides, README, changelog and release notes. Update the offline updater's checksum in the release notes and on the updater page.
+4. Finish every file that goes into the release ZIP. Any later change to one of them needs a new signature.
+
+## 2. Sign the release list
+
+The signature proves that a release came from the maintainer. It does not expire. Sign once for each new edition.
+
+1. Write `SHA256SUMS.txt`: one line for every other file in the release ZIP, in the form `sha256`, two spaces, name.
+2. The Owner signs that one file, offline, with the release key tool. The private key and its passphrase never enter this repository, a GitHub setting, a chat or an automated job.
+3. Save the result as `SHA256SUMS.sig.json`. Put the list and the signature in the release ZIP, and the same two files in `docs/releases/` with the version in front of their names.
+4. Put the ZIP's checksum on the homepage and changelog.
+
+The public key and its fingerprint are in `docs/assets/signature.js` and `docs/offline/migrate_progress.py`. The fingerprint is also in [SECURITY.md](SECURITY.md), on the homepage and in the release notes. Release checks refuse the throwaway keys that are used while a candidate is built.
+
+**If the private key is lost:** published releases stay valid. Nobody can recover it. Add the old fingerprint to `RETIRED_KEYS` in `tools/validation/successor_gate.py` and list it as replaced at https://thearchivistsatlas.com/key. Make a new key, and put its public half in both updaters with the next edition.
+
+**If the private key may have been copied:** stop using it, and add its fingerprint to `RETIRED_KEYS`. Make a new key, publish an edition signed with it, replace the fingerprint everywhere it appears, and explain the change on the website. Copies of an older updater still trust the old key. Every run of the offline updater points to https://thearchivistsatlas.com/key, so list the replaced key there first, with the date and what to do. Also say it on the homepage and in the release notes.
+
+## 3. Set the dates
+
+- `releaseDate` in `docs/releases/latest.json` is the day the edition is published, in U.S. Central time. Set it in the last build before approval.
+- The workbook build date is separate. It is in the workbook's file name and the release notes.
+- If publication moves to another day, change `releaseDate`, rebuild the checksums and have the new manifest fingerprint approved. `latest.json` is not in the signed list, so no new signature is needed.
+
+## 4. Finish and check
+
+1. Update `docs/releases/latest.json`: version, inventory, workbook and ZIP names and checksums, compatibility text and release-notes name. The website does not read this file. The release checks do.
+2. Run `python3 tools/fingerprint_assets.py` after any change to HTML, JavaScript, CSS, the icon or the bundled library, then run it again with `--check`.
+3. Review and update `tools/validation/profile.json` and `allowed_paths.json`, then rebuild the repository `SHA256SUMS.txt`. Never approve an unknown candidate by regenerating its fingerprints.
+4. Run the checks in [tools/validation/README.md](tools/validation/README.md). Keep test files and results outside the repository.
+5. Open the workbook in desktop Excel and LibreOffice Calc. The release notes must say what was actually tested.
+
+To update JSZip, replace the versioned file and its license notice, check its bundled parts and their notices, update the script path in `docs/update.html`, and repeat the migration and browser tests.
+
+Keep earlier release notes and files. To undo a release, restore the whole earlier tree; see [Deployment and rollback](DEPLOYMENT.md).
 
 ## Workbook opening positions
 
-Before calculating the download hashes, confirm the blank-progress release opens on Dashboard at A1. Marathon Hub and the analysis tabs open at A1; released-content checklist panes select and show the first unfinished entry (row 2 for a fresh workbook); Version History selects the latest entry. Use the updated browser and offline migration engines to calculate the earliest unfinished row from the actual migrated statuses. If every actionable entry on a checklist is complete, select its first actionable row (or row 2 if none exist). Preserve frozen panes and the target Dashboard/Marathon Hub views. Revalidate views after saving or repackaging.
+The blank workbook opens on Dashboard at A1. Marathon Hub and the analysis sheets open at A1. Checklists open at the first unfinished entry (row 2 in a blank workbook), and Version History at the latest entry. Both updaters set the checklist positions from the copied progress, and keep frozen panes and the Dashboard and Marathon Hub views. Check the positions again after saving or repackaging a workbook.
 
-Validate the resulting workbook before packaging. Excel may open Internet downloads in Protected View. Keep the application's normal security settings in place.
+Excel may open downloads in Protected View. Keep its normal security settings.
 
-## Publication governance
+## Publication safeguards
 
-Apply [Privacy and publication safeguards](PRIVACY.md), [Licensing](LICENSING.md) and [Security](SECURITY.md) before approving any release. Keep development candidates and maintainer-only evidence outside the production branch. Verify the private vulnerability reporting route before publishing the security policy.
-
-## Automated public-only validation
-
-Before pushing any release candidate, run the shared validation tools described in [tools/validation/README.md](tools/validation/README.md). Review the approved profile and exact path inventory independently; do not bless an unknown candidate by merely regenerating its hashes. Keep test inputs and outputs outside the checkout. Proposed GitHub Actions validate but do not deploy. Native first-open and final production acceptance remain separate gates.
+Apply [Privacy](PRIVACY.md), [Licensing](LICENSING.md) and [Security](SECURITY.md) before approving any release. Confirm that private vulnerability reporting works. The GitHub workflow checks a release branch. It does not publish anything.

@@ -43,6 +43,8 @@
     }
     if (report.notes_not_copied) add({ title: "Cell notes and comments" }, "old",
       "Notes and comments you added to cells are not copied. They remain in your existing workbook.");
+    if (report.same_edition) add({ title: `Your workbook was already v${report.same_edition}` }, "old",
+      "You did not need this upgrade. The new copy has the same edition and your progress, but not other choices such as the Ratings Insights filters. You can keep using your existing workbook.");
     if (!success && report.error) issues.unshift({title: "Why the upgrade stopped", location: workbookNames[report.error_context] || "Processing", detail: report.error});
     let outcome;
     if (success) {

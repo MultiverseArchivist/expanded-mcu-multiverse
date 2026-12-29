@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Migrate Community Edition progress locally. Python 3.9+; standard library only."""
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -37,8 +38,15 @@ HEADERS = {
 }
 # The only upgrade target accepted. Update it with every release; the release
 # tests require it to match docs/releases/latest.json and the browser updater.
-OFFICIAL_TARGET_VERSION = '3.2.0'
-OFFICIAL_TARGET_SHA256 = '8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad'
+OFFICIAL_TARGET_VERSION = '3.3.0'
+OFFICIAL_TARGET_FILE = 'MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx'
+OFFICIAL_TARGET_SHA256 = 'd2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d'
+# The maintainer's release key: SPKI (DER, base64) of an RSA-3072 key, and the SHA-256 of those bytes.
+# The same key is in docs/assets/signature.js and is published at thearchivistsatlas.com.
+RELEASE_KEY_ID = 'b7e8198fb7ffe275cbca8ef94a2806d8cee658738e9735a32af94d2432d32271'
+RELEASE_KEY_SPKI = 'MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA3aTR8wRVDLJsvidySY4ruDbRzNSGVDNlxfIWncWka637cCQp8OGgfjj2fEZmZPYloNQPFhW0i8qyfH9BNsrpLifgTvx9iK/y5WRQhc6diBJl/lsPPKOScT82BsF/wOeJqA+FO2vByVVdeioE1tN61iAEKDCWRW09U71otf1jqtqCBuGRFEJOX9VA2U7CIVEoaxYL8EQP9IHoC9v0fxerU7qFAURESwGmIwhAoBy37EQbdt7l90hGnzGWhfkbw2WFWiobEt5XBbd49X4I0JDsXvEvaBIMZZOzfk/4Mk+IB0Sd4hOsAX7v69MJO0oBLvkF8E30SU6Z0m9XqQrjmr7qBQcZZXF6HiMVV+h3h/cGukY91j48cioF6yMnTTgzzOohK8bqzTvs3UzA17mVU/GdGYRlGBaklfwYTwYwGIzqIjrubqRonW6KOjJ+zrAubPbDD4THPAkAyG1r7elZW0FkAw7+CHFQz5lDL4QpQxnMjWsStK58HaMVJwAAnrvwqD7JAgMBAAE='
+SPKI_HEAD = bytes.fromhex('308201a2300d06092a864886f70d01010105000382018f003082018a0282018100')
+SPKI_TAIL = bytes.fromhex('0203010001')
 STATUSES = {x.lower(): x for x in ('Not Started', 'Completed', 'In Progress', 'On Hold')}
 # CE-2C public handoff: roles affect navigation/reporting, never permanent ID matching.
 HISTORICAL_ROLES = {'aggregate marker', 'excluded unitemized unit'}
@@ -358,12 +366,17 @@ class Workbook:
         self.duplicates = {}
         self.missing = []
         self.legacy_project_sheets = []
+        self.edition = None
         for tab in children(child(self.workbook.documentElement, 'sheets'), 'sheet'):
             name = tab.getAttribute('name')
             target = targets[tab.getAttributeNS(REL, 'id')]
             part = target.lstrip('/') if target.startswith('/') else posixpath.normpath(posixpath.join('xl', target))
             if not name or name in self.paths or part in self.paths.values() or part_kind(part) != 'worksheet' or part not in self.archive.namelist(): raise ValueError('Invalid or duplicate workbook worksheet mapping.')
             self.paths[name] = part
+            if name == 'Dashboard':
+                title = next(iter(parse_xml(self.archive.read(part)).getElementsByTagNameNS(NS, 'c')), None)
+                found = title is not None and title.getAttribute('r') == 'A1' and re.search(r'Community v([0-9]+[.][0-9]+[.][0-9]+)', self.parse(title).data)
+                self.edition = found[1] if found else None
             if name in SHEETS + PROJECT_SHEETS:
                 self.read_inventory(name, part, optional=name in PROJECT_SHEETS)
         if not set(SHEETS) <= self.docs.keys():
@@ -481,8 +494,10 @@ class Workbook:
             props = make(self.workbook.documentElement, 'calcPr')
             ext = child(self.workbook.documentElement, 'extLst')
             self.workbook.documentElement.insertBefore(props, ext)
-        for key, val in {'calcMode': 'auto', 'fullCalcOnLoad': '1', 'forceFullCalc': '1'}.items():
+        for key, val in {'calcMode': 'auto', 'fullCalcOnLoad': '1'}.items():
             props.setAttribute(key, val)
+        if props.hasAttribute('forceFullCalc'):
+            props.removeAttribute('forceFullCalc')  # It makes Excel treat every save as unfinished.
         replacements = {'xl/workbook.xml': self.workbook.toxml(encoding='UTF-8')}
         for tab, part in self.paths.items():
             doc = self.docs.get(tab) or parse_xml(self.archive.read(part))
@@ -622,6 +637,8 @@ def migrate(old, new, baseline, output, report):
         return 2
     if any(re.match(r'xl/(comments|threadedComments/)', n) for n in old.archive.namelist()):
         report['notes_not_copied'] = True
+    if old.edition and old.edition == new.edition:
+        report['same_edition'] = old.edition
     report['copied_fields'] = {}
     report['moved'] = []
     report['review'] = []
@@ -709,6 +726,49 @@ def check_official(path):
                          'If you downloaded it, do not open it. Download a fresh copy from the project website.')
 
 
+# A saved copy can't know about a newer edition or a replaced key, so every run says where to look.
+NOTICE = (f'This updater installs Community Edition v{OFFICIAL_TARGET_VERSION}. If you saved it a while ago, first check '
+          'https://thearchivistsatlas.com/key for the current edition and release key. If either has changed, download a fresh release ZIP.')
+
+
+def pss_valid(message, signature):
+    """RSA-PSS, SHA-256, MGF1-SHA-256, 32-byte salt (RFC 8017, 8.1.2 and 9.1.2) for the built-in 3072-bit key."""
+    spki = base64.b64decode(RELEASE_KEY_SPKI, validate=True)
+    if (len(spki) != 422 or hashlib.sha256(spki).hexdigest() != RELEASE_KEY_ID
+            or not spki.startswith(SPKI_HEAD) or not spki.endswith(SPKI_TAIL)):
+        raise ValueError('The release key in this utility is damaged.')
+    modulus = int.from_bytes(spki[33:417], 'big')
+    number_ = int.from_bytes(signature, 'big')
+    if len(signature) != 384 or modulus.bit_length() != 3072 or number_ >= modulus:
+        return False
+    encoded = pow(number_, 65537, modulus).to_bytes(384, 'big')
+    masked, digest = encoded[:351], encoded[351:383]
+    if encoded[383] != 0xbc or masked[0] & 0x80:
+        return False
+    mask = b''.join(hashlib.sha256(digest + i.to_bytes(4, 'big')).digest() for i in range(11))[:351]
+    block = bytearray(a ^ b for a, b in zip(masked, mask))
+    block[0] &= 0x7f
+    if any(block[:318]) or block[318] != 1:
+        return False
+    return hashlib.sha256(bytes(8) + hashlib.sha256(message).digest() + bytes(block[319:])).digest() == digest
+
+
+def check_signature(folder):
+    """The signed checksum list that comes in the release ZIP must name the official workbook."""
+    stop = ' Extract the whole release ZIP again and keep its files together.'
+    try:
+        listing = (folder / 'SHA256SUMS.txt').read_bytes()
+        signed = json.loads((folder / 'SHA256SUMS.sig.json').read_text(encoding='utf-8'))
+        signature = base64.b64decode(signed['signature'], validate=True)
+        ours = signed['algorithm'] == 'RSA-PSS-SHA256' and signed['keyId'] == RELEASE_KEY_ID
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ValueError('The signed release list (SHA256SUMS.txt and SHA256SUMS.sig.json) is missing or damaged.' + stop) from None
+    if not ours or not pss_valid(listing, signature):
+        raise ValueError('The release list signature is not valid.' + stop)
+    if f'{OFFICIAL_TARGET_SHA256}  {OFFICIAL_TARGET_FILE}' not in listing.decode('utf-8').split('\n'):
+        raise ValueError('The signed release list does not name the official workbook.' + stop)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('old', type=Path, help='Previous Community workbook with your progress')
@@ -726,6 +786,7 @@ def main():
         parser.error('The output and report folders must exist.')
     report = {'old_workbook': args.old.name, 'new_workbook': args.new.name, 'output': args.output.name}
     staged = []
+    print(NOTICE)
     try:
         return run(args, report, staged)
     except KeyboardInterrupt:
@@ -743,6 +804,7 @@ def run(args, report, staged):
             context = 'old'; old = stack.enter_context(Workbook(args.old, own=True))
             context = 'new'
             check_official(args.new)
+            check_signature(Path(__file__).resolve().parent)
             new = stack.enter_context(Workbook(args.new))
             context = 'old_baseline'; baseline = stack.enter_context(Workbook(args.old_baseline, own=True)) if args.old_baseline else None
             context = 'processing'; code = migrate(old, new, baseline, staged[0], report)
@@ -766,6 +828,8 @@ def run(args, report, staged):
             args.report.unlink(missing_ok=True)
             print('Could not save the upgraded workbook. Keep your original inputs; choose new writable output paths. '+str(e), file=sys.stderr)
             return 2
+    if report.get('same_edition'):
+        print(f"Your workbook was already v{report['same_edition']}, so you did not need this upgrade. You can keep using it.")
     print(f"{report['result']}. Report saved to {args.report}.")
     return code
 

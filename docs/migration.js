@@ -288,6 +288,10 @@
       const path = worksheetPath(targets.get(tab.getAttributeNS(rel, "id")));
       assertInput(name && !result.paths.has(name) && !Array.from(result.paths.values()).includes(path) && partKind(path) === "worksheet" && zip.file(path), "Invalid or duplicate workbook worksheet mapping.");
       result.paths.set(name, path);
+      if (name === "Dashboard") {
+        const title = (await readXml(zip, path)).doc.getElementsByTagNameNS(ns, "c")[0];
+        result.edition = title?.getAttribute("r") === "A1" ? /Community v(\d+\.\d+\.\d+)/.exec(valueOf(title).data)?.[1] : undefined;
+      }
       if (![...sheets, ...projectSheets].includes(name)) continue;
       const parsed = await readXml(zip, path);
       result.docs.set(name, parsed);
@@ -415,6 +419,7 @@
       return false;
     }
     if (old.hasNotes) report.notes_not_copied = true;
+    if (old.edition && old.edition === target.edition) report.same_edition = old.edition;
     report.copied_fields = {};
     report.moved = [];
     report.review = [];
@@ -535,7 +540,8 @@
       const later = ["oleSize", "customWorkbookViews", "pivotCaches", "smartTagPr", "smartTagTypes", "webPublishing", "fileRecoveryPr", "webPublishObjects", "extLst"];
       root.insertBefore(calc, [...root.children].find((node) => later.includes(node.localName)) ?? null);
     }
-    for (const [key, value] of Object.entries({ calcMode: "auto", fullCalcOnLoad: "1", forceFullCalc: "1" })) calc.setAttribute(key, value);
+    for (const [key, value] of Object.entries({ calcMode: "auto", fullCalcOnLoad: "1" })) calc.setAttribute(key, value);
+    calc.removeAttribute("forceFullCalc"); // It makes Excel treat every save as unfinished.
     target.zip.file("xl/workbook.xml", serialize(target.workbook), { createFolders: false });
     for (const [name, path] of target.paths) {
       const { doc } = target.docs.get(name) ?? await readXml(target.zip, path);

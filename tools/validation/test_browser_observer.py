@@ -12,9 +12,9 @@ import browser_observer as watch
 
 BASE = 'https://127.0.0.1:40000/'
 SENT = {
-    'chromium': {'sec-ch-ua-platform': '"Linux"', 'sec-ch-ua-mobile': '?0', 'sec-ch-ua': '"HeadlessChrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
-                 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36'},
-    'firefox': {'accept': '*/*', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0'},
+    'chromium': {'sec-ch-ua-platform': '"Linux"', 'sec-ch-ua-mobile': '?0', 'sec-ch-ua': '"HeadlessChrome";v="161", "Chromium";v="161", "Not;A=Brand";v="24"',
+                 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36'},
+    'firefox': {'accept': '*/*', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0'},
 }
 ICON, NOTE = 'assets/favicon.svg?v=0', 'SYNTHETIC NOTE'
 

@@ -14,8 +14,8 @@ assert(target&&reportPath,'Usage: node tools/validation/ce2c_js_unit.mjs <CE-2C.
 assert(!path.resolve(reportPath).startsWith(root+path.sep),'Write results outside repo');
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
 const bytes=fs.readFileSync(target);
-// Exact pinned targets: historical CE-2C checkpoint and the published v3.2.0 workbook.
-const targets={'ab3604ea680c403d0b4f06326abaf3bba33d0a54cfd46c3066f748acc9f8d1a9':'CE-2C','8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad':'v3.2.0'};
+// Exact pinned targets: historical CE-2C checkpoint and the official v3.3.0 workbook.
+const targets={'ab3604ea680c403d0b4f06326abaf3bba33d0a54cfd46c3066f748acc9f8d1a9':'CE-2C','d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d':'v3.3.0'};
 assert(Object.hasOwn(targets,digest(bytes)),'Target is not a pinned regression target');
 const require=createRequire(import.meta.url);
 const JSZip=require(path.join(root,'docs/vendor/jszip-3.10.1.min.js'));
@@ -30,7 +30,7 @@ await test('actual_CE2C_ZIP_preflight_and_bounded_CRC',async()=>{
  const z=await JSZip.loadAsync(bytes),budget={total:0};for(const [name,meta] of entries)await u.boundedMember(z.file(name),meta,budget);
  assert.equal(budget.total,[...entries.values()].reduce((s,m)=>s+m.expanded,0));return {members:entries.size,expanded_bytes:budget.total};
 });
-for(const v of ['3.0.0','3.1.0'])await test(`historical_ZIP_preflight_${v}`,()=>{const dir=path.join(root,'docs/releases'),name=fs.readdirSync(dir).find(n=>n.includes(`_v${v}_`)&&n.endsWith('.xlsx'));assert(name);return {members:u.preflightZip(new Uint8Array(fs.readFileSync(path.join(dir,name)))).size};});
+for(const v of ['3.0.0','3.1.0','3.2.0'])await test(`historical_ZIP_preflight_${v}`,()=>{const dir=path.join(root,'docs/releases'),name=fs.readdirSync(dir).find(n=>n.includes(`_v${v}_`)&&n.endsWith('.xlsx'));assert(name);return {members:u.preflightZip(new Uint8Array(fs.readFileSync(path.join(dir,name)))).size};});
 await test('narrow_part_policy',()=>{assert.equal(u.partKind('xl/worksheets/ce2b18.xml'),'worksheet');assert.equal(u.partKind('xl/worksheets/ce2b21.xml'),undefined);assert.equal(u.partKind('xl/unexpected.xml'),undefined);assert.equal(u.partKind('xl/../sheet1.xml'),undefined);});
 await test('unexpected_component_rejected',async()=>{const z=await JSZip.loadAsync(bytes);z.file('xl/unexpected.xml','<synthetic/>',{createFolders:false});const b=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});assert.throws(()=>u.preflightZip(b),/Unsupported/);});
 await test('excel_parts_in_own_workbook_only',async()=>{

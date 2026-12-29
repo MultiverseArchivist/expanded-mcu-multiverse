@@ -16,7 +16,7 @@ This repository deliberately uses material-specific licensing rather than a sing
 
 ## Attribution
 
-For Creative Commons material, credit **Expanded MCU Multiverse, Community Edition (identify the edition used; v3.2.0 for this release)**, by **The Multiverse Archivist**. Include the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/), a [link to the CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/), and an indication of any changes. Keep the copyright and permission notice with copies or substantial portions of the MIT-licensed code.
+For Creative Commons material, credit **Expanded MCU Multiverse, Community Edition (identify the edition used; v3.3.0 for this release)**, by **The Multiverse Archivist**. Include the [project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/), a [link to the CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/), and an indication of any changes. Keep the copyright and permission notice with copies or substantial portions of the MIT-licensed code.
 
 ## Third-party material
 

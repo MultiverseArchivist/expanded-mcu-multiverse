@@ -1,8 +1,9 @@
-"""Check in a real browser that the upgrade page refuses every workbook except the official one.
+"""Check in a real browser that the upgrade page refuses every workbook except the official one,
+and every release list without a valid signature.
 
 Serves a private copy of the website over the same guarded HTTPS as the other browser tests. Each case
 changes only what is listed in CASES; update.html and its scripts are always the approved files.
-Synthetic inputs only. No release signing is involved.
+Synthetic inputs only. No signing key is used.
 """
 import argparse
 import json
@@ -15,17 +16,20 @@ from pathlib import Path
 
 import ce2c_regression as t
 from browser_guard import file_sha, launch_options, preflight, release_target, require, verify_launched_browser
-from browser_observer import Observer, page_files, supervised
+from browser_observer import Observer, page_files, signed_files, supervised
 from qualification_https import https_server
 
 DOWNLOAD_REFUSED = 'The official workbook could not be downloaded or verified.'
-LOCAL_REFUSED = 'The workbook you selected to upgrade to is not the official blank Community Edition v3.2.0 workbook.'
-# Case: (altered workbook to use, where it is used, expected message, or None when the upgrade must succeed)
+LOCAL_REFUSED = 'The workbook you selected to upgrade to is not the official blank Community Edition v3.3.0 workbook.'
+SIGNATURE_REFUSED = 'The signature on this release could not be checked, so the upgrade did not start.'
+# Case: (altered workbook or signed file to use, where it is used, expected message, or None when the upgrade must succeed)
 CASES = {
     'official-download': (None, 'website', None),
     'one-byte-download': ('one-byte', 'website', DOWNLOAD_REFUSED),
     'edited-download': ('edited', 'website', DOWNLOAD_REFUSED),
     'edited-download-and-release-file': ('edited', 'website and latest.json', DOWNLOAD_REFUSED),
+    'signed-list-changed': ('list', 'signed file', SIGNATURE_REFUSED),
+    'signature-changed': ('signature', 'signed file', SIGNATURE_REFUSED),
     'one-byte-selected': ('one-byte', 'selected file', LOCAL_REFUSED),
     'edited-selected': ('edited', 'selected file', LOCAL_REFUSED),
 }
@@ -56,7 +60,12 @@ def make_site(root, target, folder, case):
     for p in [site, *site.rglob('*')]:
         p.chmod(0o700 if p.is_dir() else 0o600)
     selected = None
-    if kind:
+    if place == 'signed file':
+        file = site / signed_files(site)[kind == 'signature']
+        data = bytearray(file.read_bytes())
+        data[-20] = ord('A') if data[-20] != ord('A') else ord('B')
+        file.write_bytes(data)
+    elif kind:
         altered = folder / 'altered.xlsx'
         alter(target, kind, altered)
         if place == 'selected file':
@@ -78,7 +87,7 @@ def run_case(browser, root, target, old, case, folder, serve, engine, official, 
     received = []
     download = f'releases/{target.name}?sha256={official}'
     with serve(site, received) as url:
-        watch = Observer(url, site, engine, journal, received, case, download)
+        watch = Observer(url, site, engine, journal, received, case, [*signed_files(site), download])
         row['records'] = watch.events
         try:
             page = watch.open(browser)
@@ -102,7 +111,7 @@ def run_case(browser, root, target, old, case, folder, serve, engine, official, 
                     require(not row['workbook_offered'] and page.locator('#results').is_hidden() and page.locator('#report-link').get_attribute('href') is None, 'an altered workbook produced a result')
             finally:
                 watch.close()
-            row['monitor'] = watch.judge({'load': page_files(site, 'update.html'), 'select': [], 'submit': [] if selected else [download]})
+            row['monitor'] = watch.judge({'load': page_files(site, 'update.html'), 'select': [], 'submit': [*signed_files(site), *([] if selected or CASES[case][1] == 'signed file' else [download])]})
             require(row['monitor']['status'] == 'PASS', 'monitor: ' + str(row['monitor']))
             row['status'] = 'PASS'
         except Exception as e:

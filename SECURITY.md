@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Security triage focuses on the latest stable public release (currently v3.2.0) and the currently deployed website/upgrader. Older releases are retained for history and migration compatibility; fixes are not guaranteed for historical versions. Development candidates are not supported public releases.
+Security triage focuses on the latest stable public release (currently v3.3.0) and the currently deployed website/upgrader. Older releases are retained for history and migration compatibility; fixes are not guaranteed for historical versions. Development candidates are not supported public releases.
 
 ## What protects an upgrade
 
-The browser and offline updaters contain the official workbook’s SHA-256 fingerprint and refuse any other upgrade target. This catches damaged, outdated or altered workbook files. It cannot protect against someone who can change the website code itself, so control of the GitHub account and repository is the main safeguard. Releases are not cryptographically signed yet. The release page publishes checksums for the downloads, and the release notes publish the checksum of the offline updater.
+The browser and offline updaters contain the official workbook’s SHA-256 fingerprint and refuse any other upgrade target. They also check the maintainer’s signature (RSA-PSS, 3072-bit, SHA-256) on the release’s checksum list. This catches damaged, outdated or altered release files. It cannot protect against someone who can change the website code itself, so control of the GitHub account and repository is the main safeguard. The release key’s fingerprint is `b7e8198fb7ffe275cbca8ef94a2806d8cee658738e9735a32af94d2432d32271`. It is also published at thearchivistsatlas.com, a separate site with a separate account, so you can compare the two. Signatures do not expire. The release page publishes checksums for the downloads, and the release notes publish the checksum of the offline updater.
 
 ## Report privately
 

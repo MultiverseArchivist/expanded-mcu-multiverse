@@ -73,7 +73,7 @@ class GuardTests(unittest.TestCase):
             root=Path(d); rel=root/'docs/releases';rel.mkdir(parents=True)
             target=rel/'target.xlsx';target.write_bytes(b'synthetic-not-a-real-workbook')
             dist=rel/'dist.zip';dist.write_bytes(b'synthetic-distribution')
-            m={'version':'3.2.0','file':target.name,'sha256':guard.file_sha(target),'distribution':{'file':dist.name,'sha256':guard.file_sha(dist)}}
+            m={'version':'3.3.0','file':target.name,'sha256':guard.file_sha(target),'distribution':{'file':dist.name,'sha256':guard.file_sha(dist)}}
             (rel/'latest.json').write_text(json.dumps(m)); self.assertEqual(guard.release_target(root,m['sha256'])[1],target)
             with self.assertRaises(RuntimeError):guard.release_target(root,DIGEST)
             dist.write_bytes(b'changed')
@@ -81,27 +81,27 @@ class GuardTests(unittest.TestCase):
 
     def test_browser_metadata_rejection(self):
         m={'browsers':[{'name':name,'revision':rev,'browserVersion':v} for name,(rev,v) in guard.EXPECTED_BROWSERS.items()]}
-        guard.check_browser_metadata(m,'1.65.2')
-        with self.assertRaises(RuntimeError):guard.check_browser_metadata(m,'1.65.3')
+        guard.check_browser_metadata(m,'1.66.1')
+        with self.assertRaises(RuntimeError):guard.check_browser_metadata(m,'1.66.2')
         bad=copy.deepcopy(m);bad['browsers'][2]['revision']='1578'
-        with self.assertRaises(RuntimeError):guard.check_browser_metadata(bad,'1.65.2')
+        with self.assertRaises(RuntimeError):guard.check_browser_metadata(bad,'1.66.1')
         bad=copy.deepcopy(m);bad['browsers'][0]['revisionOverrides']={'ubuntu24.04-x64':'0000'}
-        with self.assertRaises(RuntimeError):guard.check_browser_metadata(bad,'1.65.2')
+        with self.assertRaises(RuntimeError):guard.check_browser_metadata(bad,'1.66.1')
 
     def test_browser_cache_rejection(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            for name in ('chromium-1255','chromium_headless_shell-1255','firefox-1572'):
+            for name in ('chromium-1260','chromium_headless_shell-1260','firefox-1589'):
                 (root/name).mkdir();(root/name/'dummy').write_text(name)
-            before=guard.cache_inventory(root)['sha256'];(root/'firefox-1572/dummy').write_text('changed')
+            before=guard.cache_inventory(root)['sha256'];(root/'firefox-1589/dummy').write_text('changed')
             self.assertNotEqual(before,guard.cache_inventory(root)['sha256'])
-            (root/'firefox-1572/escape').symlink_to('/etc/passwd')
+            (root/'firefox-1589/escape').symlink_to('/etc/passwd')
             with self.assertRaises(RuntimeError):guard.cache_inventory(root)
-            (root/'firefox-1572/escape').unlink();(root/'firefox-1572/dummy').unlink()
+            (root/'firefox-1589/escape').unlink();(root/'firefox-1589/dummy').unlink()
             with self.assertRaises(RuntimeError):guard.cache_inventory(root)
 
     def test_renderer_evidence(self):
-        cache=Path('/tmp/synthetic-sec01d-cache'); exe=str(cache/'chromium-1255/chrome')
+        cache=Path('/tmp/synthetic-sec01d-cache'); exe=str(cache/'chromium-1260/chrome')
         base={'pid':123,'args':[exe,'--type=renderer'],'Seccomp':'2','NoNewPrivs':'1','Seccomp_filters':'2'}
         result=guard.check_chromium_processes([base],cache,1);self.assertEqual(result['renderer_processes'],1)
         for bad in ([],[{**base,'args':[exe,'--type=renderer','--no-sandbox']}],
@@ -115,15 +115,15 @@ class GuardTests(unittest.TestCase):
         # Chromium child processes report one space-separated string, not separate arguments.
         with tempfile.TemporaryDirectory() as d:
             proc=Path(d)/'77';proc.mkdir();(proc/'status').write_text(f'PPid:\t{guard.os.getpid()}\nSeccomp:\t2\nNoNewPrivs:\t1\nSeccomp_filters:\t1\n')
-            (proc/'cmdline').write_bytes(b'/cache/chromium_headless_shell-1255/shell --type=renderer --headless\0')
+            (proc/'cmdline').write_bytes(b'/cache/chromium_headless_shell-1260/shell --type=renderer --headless\0')
             with patch.object(guard,'Path',side_effect=lambda p:Path(d) if p=='/proc' else Path(p)):rows=guard.descendant_processes()
             self.assertEqual(guard.check_chromium_processes(rows,'/cache',0)['renderer_processes'],1)
-            (proc/'cmdline').write_bytes(b'/cache/chromium_headless_shell-1255/shell --type=renderer --no-sandbox\0')
+            (proc/'cmdline').write_bytes(b'/cache/chromium_headless_shell-1260/shell --type=renderer --no-sandbox\0')
             with patch.object(guard,'Path',side_effect=lambda p:Path(d) if p=='/proc' else Path(p)):rows=guard.descendant_processes()
             with self.assertRaises(RuntimeError):guard.check_chromium_processes(rows,'/cache',0)
 
     def test_firefox_content_evidence(self):
-        exe='/cache/firefox-1572/firefox/firefox'
+        exe='/cache/firefox-1589/firefox/firefox'
         parent={'pid':1,'args':[exe,'-headless'],'Seccomp':'0','NoNewPrivs':'1','Seccomp_filters':'0'}
         tab={'pid':2,'args':[exe,'-contentproc','3','tab'],'Seccomp':'2','NoNewPrivs':'1','Seccomp_filters':'1'}
         self.assertEqual(guard.check_firefox_processes([parent,tab],'/cache',0)['content_processes'],1)

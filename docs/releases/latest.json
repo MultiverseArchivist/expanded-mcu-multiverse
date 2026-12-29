@@ -1,8 +1,8 @@
 {
-  "version": "3.2.0",
-  "file": "MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx",
-  "sha256": "8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad",
-  "releaseDate": "2026-12-18",
+  "version": "3.3.0",
+  "file": "MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx",
+  "sha256": "d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d",
+  "releaseDate": "2026-12-29",
   "inventory": {
     "main": 732,
     "optional": 115,
@@ -10,13 +10,13 @@
     "future": 18
   },
   "distribution": {
-    "file": "MCU_Community_v3.2.0_Distribution.zip",
-    "sha256": "c267a53623f44895325437f5b0920f8f34876ccdb08a49e6e07ac4cf3df99dd4"
+    "file": "MCU_Community_v3.3.0_Distribution.zip",
+    "sha256": "2768d5c184047604fa70715e3869adf0e953053e70f629ee570273691e8b02de"
   },
   "compatibility": {
     "format": "XLSX",
-    "tested": "Microsoft Excel for Microsoft 365 Version 2611 (Build 16.0.20625.20232), 64-bit; LibreOffice Calc 26.8.3.1 (Windows x86-64)",
+    "tested": "Tested in LibreOffice Calc 24.2 (Linux) and checked by hand in Microsoft Excel.",
     "excel": "Keep Ratings Insights column O minimally visible; Excel may round 0.1 to approximately 0.09. In Calc, type ISO dates without a leading apostrophe. Pasting may bypass validation; check Link Integrity. Excel for the web, mobile editors, other versions and untested mixed-application save sequences are not certified."
   },
-  "releaseNotes": "v3.2.0.md"
+  "releaseNotes": "v3.3.0.md"
 }

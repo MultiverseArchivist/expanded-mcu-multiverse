@@ -13,7 +13,7 @@ from pathlib import Path
 
 import ce2c_regression as t
 from browser_guard import launch_options, preflight, release_target, require, verify_launched_browser
-from browser_observer import CONTROL_BODY, CONTROL_PATH, Observer, page_files, supervised
+from browser_observer import CONTROL_BODY, CONTROL_PATH, Observer, page_files, signed_files, supervised
 from qualification_https import https_server
 
 CASES = ('monitor-control', 'select-only', 'manual-v310', 'manual-v300', 'damaged-workbook')
@@ -37,7 +37,7 @@ def make_input(root, case, folder):
 def run_case(browser, root, target, case, folder, base, received, engine, journal):
     row = {'case': case, 'status': 'FAIL', 'records': []}
     phases, downloads = {'load': page_files(root / 'docs', 'update.html')}, []
-    watch = Observer(base, root / 'docs', engine, journal, received, case, control=case == 'monitor-control')
+    watch = Observer(base, root / 'docs', engine, journal, received, case, signed_files(root / 'docs'), control=case == 'monitor-control')
     row['records'] = watch.events
     try:
         version, original, old, progress = make_input(root, case, folder)
@@ -59,7 +59,7 @@ def run_case(browser, root, target, case, folder, base, received, engine, journa
                     page.locator('#local').set_input_files(target)
                     page.locator('#baseline').set_input_files(original)
                     watch.settle()
-                    watch.phase, phases['submit'] = 'submit', []
+                    watch.phase, phases['submit'] = 'submit', signed_files(root / 'docs')
                     page.locator('#run').click()
                     page.locator('#run:not([disabled])').wait_for(timeout=120000)
                     page.locator('#results').wait_for(timeout=5000)

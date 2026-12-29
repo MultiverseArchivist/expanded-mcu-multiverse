@@ -1,6 +1,6 @@
 # Expanded MCU Multiverse
 
-**Community Edition v3.2.0** · Maintained by **The Multiverse Archivist**
+**Community Edition v3.3.0** · Maintained by **The Multiverse Archivist**
 
 [Project website](https://multiversearchivist.github.io/expanded-mcu-multiverse/) · [GitHub repository](https://github.com/MultiverseArchivist/expanded-mcu-multiverse) · [GitHub Issues](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/issues)
 
@@ -8,11 +8,11 @@
 
 Free to download. Free to use. Built by a Marvel fan, for Marvel fans.
 
-**Community Edition v3.2.0** — workbook build: 2026-12-18 (CST). The [standalone workbook](https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/tag/v3.2.0-workbook) was published December 18, 2026. The integrated package (workbook, offline updater and guide) is a separate download on the project website.
+**Community Edition v3.3.0** — workbook build: 2026-12-26 (CST). The download is one ZIP with the workbook, the offline updater, a guide and a signed list of checksums.
 
 ## Start here
 
-- [Download the Community Edition](https://multiversearchivist.github.io/expanded-mcu-multiverse/#download) — standalone v3.2.0 workbook (ZIP or XLSX).
+- [Download the Community Edition](https://multiversearchivist.github.io/expanded-mcu-multiverse/#download) — v3.3.0 workbook and offline updater (ZIP or XLSX).
 - [Getting Started](https://multiversearchivist.github.io/expanded-mcu-multiverse/getting-started.html) — setup and compatibility.
 - [Update an existing workbook](https://multiversearchivist.github.io/expanded-mcu-multiverse/update.html) — local browser migration.
 - [Release history](https://multiversearchivist.github.io/expanded-mcu-multiverse/changelog.html) · [Methodology](https://multiversearchivist.github.io/expanded-mcu-multiverse/methodology.html).
@@ -82,7 +82,7 @@ This started as my personal marathon. Now, I'd like to share it with anyone who 
 
 ## What's Included?
 
-Community Edition v3.2.0 contains:
+Community Edition v3.3.0 contains:
 
 | Category | Entries |
 |---|---:|
@@ -125,6 +125,7 @@ Optional content, documentaries and unreleased projects do not count toward comp
 ## Tracker Features
 
 - Interactive progress dashboard.
+- A Multiverse Map that shows every reality by release year.
 - Release-order marathon checklist.
 - Personal ratings and completion dates.
 - Estimated viewing and reading times.
@@ -166,7 +167,7 @@ The project includes a browser-based upgrade utility that transfers supported pe
 
 1. Open the workbook updater on the project website.
 2. Select your existing Community Edition workbook.
-3. Leave **Latest Community Edition** selected to have the updater download the official v3.2.0 workbook, or select a copy you downloaded. Either way, the updater checks the workbook’s official fingerprint first.
+3. Leave **Latest Community Edition** selected to have the updater download the official v3.3.0 workbook, or select a copy you downloaded. Either way, the updater checks the workbook’s official fingerprint and the maintainer’s signature first.
 4. Run the migration.
 5. Review the migration summary and any flagged conflicts.
 6. Download your updated workbook.
@@ -176,15 +177,15 @@ Your workbook is processed locally within your browser. It is not uploaded to a 
 
 The updater preserves your original input files and generates a separate upgraded workbook.
 
-For offline upgrades to v3.2.0, use the authenticated `migrate_progress.py` and [offline upgrade guide](docs/offline/UPGRADE.md) supplied with the v3.2.0 distribution. When upgrading to a later edition, use the utility supplied with that target edition. Do not reuse an older utility.
+For offline upgrades to v3.3.0, use the authenticated `migrate_progress.py` and [offline upgrade guide](docs/offline/UPGRADE.md) supplied with the v3.3.0 distribution. When upgrading to a later edition, use the utility supplied with that target edition. Do not reuse an older utility.
 
-Upgrades to v3.2.0 are supported from v3.0.0 and v3.1.0. If you already use the published v3.2.0 workbook (build 2026-12-18), no migration is needed.
+Upgrades to v3.3.0 are supported from v3.0.0, v3.1.0 and v3.2.0. If you already use the published v3.3.0 workbook (build 2026-12-26), no migration is needed.
 
 Supported personal progress includes completion statuses, dates and ratings. Official inventory information comes from the newer workbook. Custom changes to planning estimates and official source links may require manual review.
 
 Always retain a backup of your existing workbook until you have verified the upgraded copy.
 
-## Navigation in v3.2.0
+## Navigation in v3.3.0
 
 The Dashboard and Marathon Hub open at A1. Fresh released-content checklists open at the first unfinished entry, and the updated migration engines select the earliest unfinished entry on each checklist after transferring progress. If all actionable entries are complete, the upgrader selects the first actionable row (or row 2 if there are no actionable entries). Version History opens at the latest version. Checklist cells use vertical centering, with wrapping and spacing for readability.
 
@@ -192,7 +193,7 @@ The Dashboard and Marathon Hub open at A1. Fresh released-content checklists ope
 
 The tracker is distributed as a macro-free XLSX workbook.
 
-The published standalone workbook was qualified in Microsoft Excel for Microsoft 365 Version 2611 (Build 16.0.20625.20232), 64-bit, and LibreOffice Calc 26.8.3.1 (Windows x86-64). The original compatibility workaround keeps Ratings Insights column O minimally visible. Do not hide it. Excel may round its width from 0.1 to approximately 0.09. In Calc, type YYYY-MM-DD normally, without a leading apostrophe. Pasting may bypass validation; check Link Integrity for warnings. Excel for the web, mobile editors, other versions and every mixed-application save sequence have not been certified for this release.
+Tested in LibreOffice Calc 24.2 (Linux) and checked by hand in Microsoft Excel. The original compatibility workaround keeps Ratings Insights column O minimally visible. Do not hide it. Excel may round its width from 0.1 to approximately 0.09. In Calc, type YYYY-MM-DD normally, without a leading apostrophe. Pasting may bypass validation; check Link Integrity for warnings. Excel for the web, mobile editors, other versions and every mixed-application save sequence have not been certified for this release.
 
 For the best experience, use a desktop or laptop. The website is designed for mobile layouts; spreadsheet apps on mobile devices may have limitations. Mobile spreadsheet editing is not certified.
 

@@ -13,11 +13,11 @@ import sys
 import time
 from pathlib import Path
 
-EXPECTED_PACKAGES = {'playwright': '1.65.3', 'greenlet': '3.5.6'}
-EXPECTED_CORE = '1.65.2'
-EXPECTED_BROWSERS = {'chromium': ('1255', '159.0.8154.6'),
-                     'chromium-headless-shell': ('1255', '159.0.8154.6'),
-                     'firefox': ('1572', '159.0')}
+EXPECTED_PACKAGES = {'playwright': '1.66.1', 'greenlet': '3.5.6'}
+EXPECTED_CORE = '1.66.1'
+EXPECTED_BROWSERS = {'chromium': ('1260', '161.0.8219.4'),
+                     'chromium-headless-shell': ('1260', '161.0.8219.4'),
+                     'firefox': ('1589', '162.0.1')}
 HEX = re.compile(r'[0-9a-f]{64}\Z')
 FORBIDDEN_ENV = {'GITHUB_TOKEN', 'GH_TOKEN', 'ACTIONS_RUNTIME_TOKEN', 'SSH_AUTH_SOCK',
                  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'DISPLAY',
@@ -116,7 +116,7 @@ def release_target(root, approved_target):
     for name in (m['file'], m['distribution']['file']):
         require(Path(name).name == name and '/' not in name and '\\' not in name, 'unsafe release filename')
     target = rel / m['file']
-    require(m['version'] == '3.2.0' and target.suffix == '.xlsx' and m['sha256'] == approved_target and file_sha(target) == approved_target, 'current target fingerprint not independently authorized')
+    require(m['version'] == '3.3.0' and target.suffix == '.xlsx' and m['sha256'] == approved_target and file_sha(target) == approved_target, 'current target fingerprint not independently authorized')
     require(file_sha(rel / m['distribution']['file']) == m['distribution']['sha256'], 'distribution fingerprint mismatch')
     return m, target
 
@@ -125,7 +125,7 @@ def cache_inventory(cache):
     """Canonical Linux cache inventory; .links is nonbinary installer bookkeeping."""
     cache = Path(cache).resolve()
     require(cache.is_dir(), 'browser cache missing')
-    for name in ('chromium-1255', 'chromium_headless_shell-1255', 'firefox-1572'):
+    for name in ('chromium-1260', 'chromium_headless_shell-1260', 'firefox-1589'):
         require((cache / name).is_dir() and not (cache / name).is_symlink(), 'expected browser revision missing: ' + name)
     rows = []
     for p in sorted(cache.rglob('*')):
@@ -140,7 +140,7 @@ def cache_inventory(cache):
             rows.append([rel, 'file', file_sha(p)])
         else:
             require(p.is_dir(), 'special browser-cache file')
-    for name in ('chromium-1255', 'chromium_headless_shell-1255', 'firefox-1572'):
+    for name in ('chromium-1260', 'chromium_headless_shell-1260', 'firefox-1589'):
         require(any(row[0].startswith(name + '/') and row[1] == 'file' for row in rows), 'empty browser revision directory: ' + name)
     digest = hashlib.sha256(json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
     return {'sha256': digest, 'files_and_links': rows}
@@ -259,7 +259,7 @@ def check_chromium_processes(rows, cache, parent_filters):
         if not args or not args[0].startswith('/'):
             continue
         p = Path(args[0]).resolve()
-        if p.is_relative_to(base) and p.relative_to(base).parts[0] in ('chromium-1255', 'chromium_headless_shell-1255'):
+        if p.is_relative_to(base) and p.relative_to(base).parts[0] in ('chromium-1260', 'chromium_headless_shell-1260'):
             chromium.append(row)
     require(chromium, 'cannot observe launched Chromium processes in approved cache')
     require(all(not (set(a.split('=', 1)[0] for a in row['args']) & DISABLED_SANDBOX) for row in rows), 'Chromium descendant uses disabling sandbox argument')
@@ -269,7 +269,7 @@ def check_chromium_processes(rows, cache, parent_filters):
 
 
 def check_firefox_processes(rows, cache, parent_filters):
-    base = Path(cache).resolve() / 'firefox-1572'
+    base = Path(cache).resolve() / 'firefox-1589'
     firefox = [row for row in rows if row['args'] and row['args'][0].startswith('/') and Path(row['args'][0]).resolve().is_relative_to(base)]
     require(firefox, 'cannot observe Firefox in approved revision directory')
     tabs = [row for row in firefox if '-contentproc' in row['args'] and row['args'][-1] == 'tab']

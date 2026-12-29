@@ -8,15 +8,25 @@
   // The only upgrade target this page accepts. Update it with every release; the
   // release tests require it to match docs/releases/latest.json and the offline utility.
   const OFFICIAL_TARGET = Object.freeze({
-    file: "MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx",
-    size: 1616988,
-    sha256: "8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad",
+    file: "MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx",
+    size: 1629492,
+    sha256: "d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d",
   });
+  const SIGNED_LIST = "releases/v3.3.0_SHA256SUMS.txt", SIGNATURE = "releases/v3.3.0_SHA256SUMS.sig.json";
 
   async function isOfficial(file) {
-    if (file.size !== OFFICIAL_TARGET.size) return false;
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-    return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("") === OFFICIAL_TARGET.sha256;
+    return file.size === OFFICIAL_TARGET.size && await CommunitySignature.sha256(await file.arrayBuffer()) === OFFICIAL_TARGET.sha256;
+  }
+
+  // The maintainer's signature must cover this exact workbook, whichever way it was chosen.
+  async function checkSignature() {
+    const [list, signature] = await Promise.all([SIGNED_LIST, SIGNATURE].map(async (path) => {
+      const response = await fetch(new URL(path, location.href), { cache: "no-cache", credentials: "omit", redirect: "error" });
+      if (!response.ok) throw new Error("The signed release list could not be loaded.");
+      return response.arrayBuffer();
+    }));
+    const files = await CommunitySignature.verifyList(list, new TextDecoder().decode(signature));
+    if (files.get(OFFICIAL_TARGET.file) !== OFFICIAL_TARGET.sha256) throw new Error("The signed release list does not name this workbook.");
   }
 
   async function officialWorkbook() {
@@ -152,6 +162,12 @@
     $("working").hidden = false;
     $("activity").textContent = "Preparing the upgrade…";
     try {
+      $("activity").textContent = "Checking the release signature…";
+      try { await checkSignature(); }
+      catch {
+        $("activity").textContent = "The signature on this release could not be checked, so the upgrade did not start. Reload the page and try again. If it keeps happening, use the release ZIP and report it. Your originals are unchanged.";
+        return;
+      }
       let target = local;
       if (!useLocal) {
         $("activity").textContent = "Downloading and verifying the latest Community workbook…";
@@ -163,7 +179,7 @@
         }
       }
       if (useLocal && !await isOfficial(target)) {
-        $("activity").textContent = "The workbook you selected to upgrade to is not the official blank Community Edition v3.2.0 workbook. If you downloaded it, do not open it. Choose Latest Community Edition above, or download a fresh copy from this website. Your originals are unchanged.";
+        $("activity").textContent = "The workbook you selected to upgrade to is not the official blank Community Edition v3.3.0 workbook. If you downloaded it, do not open it. Choose Latest Community Edition above, or download a fresh copy from this website. Your originals are unchanged.";
         return;
       }
       $("activity").textContent = "Matching entries and preparing your download…";

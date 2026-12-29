@@ -3,11 +3,11 @@ name: Public release validation
 # No pull_request, pull_request_target, workflow_run, dispatch or schedule trigger.
 on:
   push:
-    branches: ['release/v3.2.0']
+    branches: ['release/v3.3.0']
 permissions:
   contents: read
 concurrency:
-  group: sec01d-v320-${{ github.ref }}
+  group: sec01d-v330-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   authorization:
@@ -32,7 +32,7 @@ jobs:
           if [[ "${GITHUB_REPOSITORY,,}" != multiversearchivist/expanded-mcu-multiverse ]]; then
             [[ "$REPOSITORY_PRIVATE" == true && -n "$PRIVATE_TEST_REPOSITORY" && "$GITHUB_REPOSITORY" == "$PRIVATE_TEST_REPOSITORY" ]]
           fi
-          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/release/v3.2.0 && "$DELETED" == false ]]
+          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/release/v3.3.0 && "$DELETED" == false ]]
           [[ -n "$APPROVED_ACTOR" && "$GITHUB_ACTOR" == "$APPROVED_ACTOR" && "$TRIGGERING_ACTOR" == "$APPROVED_ACTOR" ]]
           [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$APPROVED_SHA" ]]
           [[ "$APPROVED_MANIFEST" =~ ^[0-9a-f]{64}$ ]]
@@ -61,20 +61,26 @@ jobs:
         run: python3 -B tools/validation/test_browser_guard.py
       - name: Test browser monitor rules without browsers
         run: python3 -B tools/validation/test_browser_observer.py
-      - name: Successor gate and HTTPS offline controls
+      - name: Release gate, signature and HTTPS controls
         run: python3 -B tools/validation/test_successor_controls.py
-      - name: Method A alignment, distribution and licensing controls
-        run: python3 -B tools/validation/test_method_a_alignment.py
-      - name: C-8 and DEF001 offline guards
-        run: python3 -B tools/validation/test_c8_def001.py
-      - name: Signed release verifier and freshness controls
-        run: node --test tools/validation/test_release_verifier.mjs
+      - name: Pages, distribution and licensing alignment
+        run: python3 -B tools/validation/test_release_alignment.py
+      - name: Test server request rules
+        run: python3 -B tools/validation/test_https_framing.py
+      - name: Release signature checks in both updaters
+        run: node --test tools/validation/test_release_signature.mjs
       - name: Historical gate rejections with a disposable fixture
         run: python3 -B tools/validation/test_gate.py
       - name: Historical ID transitions with a disposable fixture
         run: python3 -B tools/validation/integration_transition.py --results "$RUNNER_TEMP/historical-transitions.json"
       - name: Check JavaScript syntax
         run: find docs -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Upgrades to v3.3.0 from every edition
+        run: |
+          set -euo pipefail
+          WORKBOOK="docs/releases/$(python3 -c 'import json; print(json.load(open("docs/releases/latest.json"))["file"])')"
+          python3 -B tools/validation/ce2c_regression.py --target "$WORKBOOK" --results "$RUNNER_TEMP/v330-python.json"
+          node tools/validation/ce2c_js_unit.mjs "$WORKBOOK" "$RUNNER_TEMP/v330-js.json"
       - name: Historical migration and invalid-input regression (scoped)
         run: python3 -B tools/validation/offline_historical.py "$RUNNER_TEMP/historical-offline.json"
   browser:
@@ -142,7 +148,7 @@ jobs:
           # Chromium's documented remedy: a profile for these exact files, not a system-wide change or --no-sandbox.
           if [[ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" == 1 ]]; then
             printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
-              'profile mcu-test-browsers /var/tmp/mcu-sec01d/browsers/{chromium-1255,chromium_headless_shell-1255,firefox-1572}/** flags=(unconfined) {' '  userns,' '}' \
+              'profile mcu-test-browsers /var/tmp/mcu-sec01d/browsers/{chromium-1260,chromium_headless_shell-1260,firefox-1589}/** flags=(unconfined) {' '  userns,' '}' \
               | sudo tee /etc/apparmor.d/mcu-test-browsers >/dev/null
             sudo apparmor_parser -r /etc/apparmor.d/mcu-test-browsers
           fi
@@ -262,7 +268,7 @@ jobs:
             quiet "$ENGINE altered workbooks"
             isolated release_browser.py --root "$WORK/repo" --output "$WORK/results" --engine "$ENGINE" "${RECEIPT[@]}"
             quiet "$ENGINE migration"
-            sudo -u mcu-browser -- /usr/bin/python3.12 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("target_sha256")==sys.argv[2] and len(r.get("tests",[]))==2 and all(t.get("status")=="PASS" for t in r["tests"]) and "browser_runtime" in r else 1)' "$WORK/results/$ENGINE/results.json" "$TARGET_SHA"
+            sudo -u mcu-browser -- /usr/bin/python3.12 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("target_sha256")==sys.argv[2] and len(r.get("tests",[]))==3 and all(t.get("status")=="PASS" for t in r["tests"]) and "browser_runtime" in r else 1)' "$WORK/results/$ENGINE/results.json" "$TARGET_SHA"
             # Public Actions logs contain only synthetic result status and approved artifact/runtime hashes.
             sudo -u mcu-browser -- /usr/bin/python3.12 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({"engine":r["engine"],"target_sha256":r["target_sha256"],"distribution_sha256":r["distribution_sha256"],"repository_manifest_sha256":r["environment_preflight"]["repository_manifest_sha256"],"browser_manifest_sha256":r["environment_preflight"]["browser_manifest_sha256"],"cache_inventory_sha256":r["environment_preflight"]["cache_inventory_sha256"],"packages":r["environment_preflight"]["packages"],"browser_runtime":r["browser_runtime"],"tests":[{k:t[k] for k in ("test","status","output_sha256","report_sha256")} for t in r["tests"]]},sort_keys=True))' "$WORK/results/$ENGINE/results.json"
           done

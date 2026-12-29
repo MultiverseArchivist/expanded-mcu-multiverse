@@ -52,11 +52,11 @@ def build(destination, source=ROOT):
     """Create the fixture in a new directory outside the source repository."""
     source, root = Path(source).resolve(), Path(destination).resolve()
     require(not root.exists() and not root.is_relative_to(source), 'Fixture must be a new directory outside the repository')
-    shutil.copytree(source, root, ignore=shutil.ignore_patterns('.git', '__pycache__', '*v3.2.0*', 'latest.signed.json'))
+    shutil.copytree(source, root, ignore=shutil.ignore_patterns('.git', '__pycache__', '*v3.2.0*', '*v3.3.0*'))
     rel = root/'docs/releases'
-    # The v3.2.0 files are left out above, so the fixture's pages must not link to them.
+    # The v3.2.0 and v3.3.0 files are left out above, so the fixture's pages must not link to them.
     for page in (root/'docs').glob('*.html'):
-        page.write_text(re.sub(r' href="releases/[^"]*v3\.2\.0[^"]*"', '', page.read_text(encoding='utf-8')), encoding='utf-8')
+        page.write_text(re.sub(r' href="releases/[^"]*v3\.[23]\.0[^"]*"', '', page.read_text(encoding='utf-8')), encoding='utf-8')
     for name, digest in {**WORKBOOKS, **DISTRIBUTIONS}.items():
         require(sha((rel/name).read_bytes()) == digest, 'Historical asset identity mismatch: '+name)
     with ZipFile(rel/MANIFEST['distribution']['file']) as z:
