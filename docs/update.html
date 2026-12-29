@@ -9,11 +9,11 @@
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=676e2b512c0bd874">
     <link rel="stylesheet" href="assets/site.css?v=e0cc961512ccd7de">
     <script defer src="vendor/jszip-3.10.1.min.js?v=acc7e41455a80765"></script>
-    <script defer src="migration.js?v=f45eeb134fc64605"></script>
-    <script defer src="assets/release-verifier.js?v=b75d719bc62c683a"></script>
-    <script defer src="assets/site.js?v=1f4a5cd478f10748"></script>
-    <script defer src="assets/migration-messages.js?v=9dcd003bc3a46f89"></script>
-    <script defer src="assets/update.js?v=75aab749f1aa136f"></script>
+    <script defer src="migration.js?v=0a90874d7847d58c"></script>
+    <script defer src="assets/signature.js?v=a10eb42680dd8522"></script>
+    <script defer src="assets/site.js?v=5037bc81f7a19951"></script>
+    <script defer src="assets/migration-messages.js?v=71e234eed216cc8b"></script>
+    <script defer src="assets/update.js?v=4450cd9b875bcc9a"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -35,7 +35,7 @@
       <header class="update-header">
         <p class="eyebrow">Expanded MCU Multiverse Tracker</p>
         <h1>Update your workbook</h1>
-        <p class="intro">Keep your progress when a new Community Edition arrives.</p><p class="hint">Choose your existing XLSX, upgrade, then download and check the new copy. Keep your original as a backup.</p><p class="hint">Upgrades to v3.2.0 are supported from v3.0.0 and v3.1.0. If you already use the published v3.2.0 workbook, no migration is needed.</p>
+        <p class="intro">Keep your progress when a new Community Edition arrives.</p><p class="hint">Choose your existing XLSX, upgrade, then download and check the new copy. Keep your original as a backup.</p><p class="hint">Upgrades to v3.3.0 are supported from v3.0.0, v3.1.0 and v3.2.0. If you already use v3.3.0, no migration is needed.</p>
       </header>
       <noscript><p class="panel">The browser updater needs JavaScript. You can use the offline Python alternative below.</p></noscript>
       <form id="upgrade-form">
@@ -45,7 +45,7 @@
             <h3 id="privacy-title">Your privacy matters</h3>
             <p id="privacy-summary">Your workbooks are processed locally in your browser. Your viewing history, ratings, completion dates and workbook contents are not uploaded to a server. Your original files stay unchanged.</p>
             <details><summary>How local processing and downloads work</summary>
-              <p>The updater accepts only the official v3.2.0 workbook. Whether it downloads the workbook from this website or you select a copy, it checks the exact size and SHA-256 fingerprint before copying your progress. Your progress is not stored in the browser. The upgraded workbook and migration report are generated locally. The hosting provider may receive ordinary website request information, not your selected workbook contents. Reports can contain personal information; keep them private.</p>
+              <p>The updater accepts only the official v3.3.0 workbook. Whether it downloads the workbook from this website or you select a copy, it checks the exact size, the SHA-256 fingerprint and the maintainer’s signature before copying your progress. Your progress is not stored in the browser. The upgraded workbook and migration report are generated locally. The hosting provider may receive ordinary website request information, not your selected workbook contents. Reports can contain personal information; keep them private.</p>
               <p><a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/blob/main/PRIVACY.md">Read the project privacy policy</a>.</p>
             </details>
           </div>
@@ -58,10 +58,10 @@
           <fieldset>
             <legend>Upgrade to</legend>
             <label class="choice"><input type="radio" name="target" value="latest" aria-describedby="latest-help latest-status" checked> Latest Community Edition (recommended)</label>
-            <p id="latest-help" class="hint">Downloads the official blank workbook from this website, verifies its fingerprint and then transfers your progress.</p>
-            <p id="latest-status" class="hint" role="status">Community Edition v3.2.0</p>
+            <p id="latest-help" class="hint">Downloads the official blank workbook from this website, verifies its fingerprint and signature, and then transfers your progress.</p>
+            <p id="latest-status" class="hint" role="status">Community Edition v3.3.0</p>
             <label class="choice"><input type="radio" name="target" value="local" aria-describedby="local-help"> Select a fresh workbook manually</label>
-            <p id="local-help" class="hint">Use a fresh copy of the v3.2.0 workbook you have already downloaded. <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/releases/download/v3.2.0-workbook/MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx">Download the standalone v3.2.0 workbook (XLSX)</a>. The updater checks its fingerprint for you; you can also <a href="getting-started.html#verify-download">check the download yourself</a>.</p>
+            <p id="local-help" class="hint">Use a fresh copy of the v3.3.0 workbook you have already downloaded. <a href="releases/MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx?sha256=d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d" download>Download the v3.3.0 workbook (XLSX)</a>. The updater checks its fingerprint for you; you can also <a href="getting-started.html#verify-download">check the download yourself</a>.</p>
             <input type="file" id="local" accept=".xlsx" aria-label="Fresh target workbook" hidden>
           </fieldset>
           <details>
@@ -97,8 +97,8 @@
       <footer class="update-footer">
         <p>The website is designed for mobile layouts. Use a desktop or laptop for the workbook; mobile spreadsheet editing is not certified.</p>
         <details><summary>What transfers and offline options</summary><p>Statuses, ratings and completion dates transfer by permanent ID. Planning minutes and catalog links come from the new edition. Edits to Optional and Documentary source references stay in your old workbook.</p>
-        <p><a href="offline/migrate_progress.py" download>Download the Python alternative</a> for the current approved edition (use the utility supplied with your target edition) · <a href="offline/UPGRADE.md">Offline instructions</a> · <a href="licenses/MIT.txt">MIT License</a></p>
-        <p>SHA-256 of <code>migrate_progress.py</code>: <code>bf81a59031ba1ef8748aa9b0bb6f955afd4d05fbd5d0018451c0ab36e5f395e6</code></p></details>
+        <p><a href="releases/MCU_Community_v3.3.0_Distribution.zip?sha256=2768d5c184047604fa70715e3869adf0e953053e70f629ee570273691e8b02de" download>Download the release ZIP</a> for the Python alternative (keep its files together) · <a href="offline/UPGRADE.md">Offline instructions</a> · <a href="licenses/MIT.txt">MIT License</a></p>
+        <p>SHA-256 of <code>migrate_progress.py</code>: <code>e5f6bddbf22b4c96559df155f14385d8579eb0132853c22c36e9960003ba1a4d</code></p></details>
         <p><a href="./#about">About &amp; licenses</a> · <a href="https://github.com/MultiverseArchivist/expanded-mcu-multiverse/blob/main/ACCESSIBILITY.md">Accessibility</a></p><p>Independent fan project. Unaffiliated with Marvel, Disney, or ABC.</p>
       </footer>
     </main>

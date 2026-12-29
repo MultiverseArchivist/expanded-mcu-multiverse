@@ -13,3 +13,7 @@ See the [public changelog](docs/changelog.html) and [v3.0.0 release notes](docs/
 ## v3.2.0 — integrated distribution
 
 The same workbook with the offline updater and guide. Both updaters accept only the official v3.2.0 workbook as the upgrade target. Supports upgrades from v3.0.0 and v3.1.0.
+
+## v3.3.0
+
+[Release notes](docs/releases/v3.3.0.md): Star Chart look, Multiverse Map, input alerts and signed releases. Same catalog as v3.2.0. Supports upgrades from v3.0.0, v3.1.0 and v3.2.0.

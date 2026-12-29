@@ -1,4 +1,4 @@
-"""Actual pure and filesystem controls, no sockets/keys/certificates/browser."""
+"""Actual pure and filesystem controls, no sockets, certificates, private keys or browser."""
 import copy
 import datetime as dt
 import hashlib
@@ -46,51 +46,57 @@ class GateTests(unittest.TestCase):
             with self.subTest(changed=changed),self.assertRaises(ValueError):gate.clean_progress(bad,roles,sheets,blank)
         with self.assertRaises(ValueError):gate.clean_progress(index,roles,sheets,{})
         with self.assertRaises(ValueError):gate.clean_progress(index,{**roles,'B':'excluded unitemized unit'},sheets,blank)
-    def test_signed_binding(self):
-        with tempfile.TemporaryDirectory() as d:
-            root=Path(d);rel=root/'docs/releases';rel.mkdir(parents=True)
-            (rel/'a.xlsx').write_bytes(b'test');(rel/'b.zip').write_bytes(b'zip')
-            a={'file':'a.xlsx','sha256':gate.sha(b'test'),'size':4}
-            z={'file':'b.zip','sha256':gate.sha(b'zip'),'size':3}
-            signed={**a,'distribution':z,'sequence':8,'version':'3.2.0','releaseDate':'2026-12-18','inventory':{},'compatibility':{},'releaseNotes':'v3.2.0.md'}
-            unsigned={k:v for k,v in signed.items() if k not in ('sequence','size')}; unsigned['distribution']={k:z[k] for k in ('file','sha256')}
-            prof={'alignment_target':a,'signed_metadata':{'sequence':8}}
-            gate.check_binding(root,prof,unsigned,signed)
-            for change in ({'sequence':7},{'size':5},{'inventory':{'main':1}},{'file':'../a.xlsx'}):
-                with self.subTest(change=change),self.assertRaises(ValueError):gate.check_binding(root,prof,unsigned,{**signed,**change})
-            (rel/'b.zip').write_bytes(b'bad')
-            with self.assertRaisesRegex(ValueError,'size/digest'):gate.check_binding(root,prof,unsigned,signed)
-    def test_deferral_must_be_explicit(self):
-        self.assertTrue(gate.deferred({'deferred':'Owner decision 24 DEC 2026'}))
-        for pin in (None,{},{'deferred':''},{'deferred':True},{'deferred':'x'},{'deferred':'Owner decision','sequence':1},'deferred'):
-            with self.subTest(pin=pin):self.assertFalse(gate.deferred(pin))
-    def test_deferred_signing_requires_matching_updaters(self):
-        unsigned=gate.strict_json((ROOT/'docs/releases/latest.json').read_bytes())
-        target={'file':unsigned['file'],'sha256':unsigned['sha256'],'size':(ROOT/'docs/releases'/unsigned['file']).stat().st_size}
-        prof={'alignment_target':target,'signed_metadata':{'deferred':'Owner decision 24 DEC 2026'}}
-        names=('docs/assets/update.js','docs/assets/release-verifier.js','docs/offline/migrate_progress.py')
-        other='0'*64
-        cases=[(None,None,None),
-            ('docs/assets/update.js',(target['sha256'],other),'differs from the approved'),
-            ('docs/assets/update.js',('size: %d'%target['size'],'size: 1'),'differs from the approved'),
-            ('docs/offline/migrate_progress.py',(target['sha256'],other),'differs from the approved'),
-            ('docs/offline/migrate_progress.py',('OFFICIAL_TARGET_SHA256 = ','PIN = '),'missing or ambiguous'),
-            ('docs/assets/release-verifier.js',('status: "unconfigured"','status: "configured"'),'Production trust configured')]
-        for name,change,reason in cases:
-            with self.subTest(name=name,reason=reason),tempfile.TemporaryDirectory() as d:
-                root=Path(d);(root/'docs/releases').mkdir(parents=True)
-                for n in names:
-                    (root/n).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/n,root/n)
-                if name:
-                    text=(root/name).read_text(encoding='utf-8');self.assertIn(change[0],text);(root/name).write_text(text.replace(*change),encoding='utf-8')
-                    with self.assertRaisesRegex(ValueError,reason):gate.signed_metadata(root,prof,unsigned)
-                else:
-                    gate.signed_metadata(root,prof,unsigned)
-                    with self.assertRaisesRegex(ValueError,'Manifest differs'):gate.signed_metadata(root,prof,{**unsigned,'sha256':other})
-                    (root/'docs/releases/latest.signed.json').write_text('{}')
-                    with self.assertRaisesRegex(ValueError,'envelope present'):gate.signed_metadata(root,prof,unsigned)
-    def test_signed_gate_no_envelope(self):
-        with self.assertRaisesRegex(ValueError,'Missing or unapproved'):gate.signed_metadata(ROOT,{'signed_metadata':{'envelope_sha256':'a'*64}}, {})
+    def test_release_signature(self):
+        """Everything passes together, and each single change stops the release for its own reason."""
+        manifest=gate.strict_json((ROOT/'docs/releases/latest.json').read_bytes());pins=gate.updater_pins(ROOT)
+        profile={'alignment_target':gate.TARGET,'release_key':pins['key']};rel='docs/releases/';version=manifest['version']
+        listing,signature,archive=rel+f'v{version}_SHA256SUMS.txt',rel+f'v{version}_SHA256SUMS.sig.json',rel+manifest['distribution']['file']
+        names=('docs/assets/update.js','docs/assets/signature.js','docs/offline/migrate_progress.py',listing,signature,archive)
+        digest,other=gate.TARGET['sha256'],'0'*64
+        def rezip(root,member,data):
+            with zipfile.ZipFile(ROOT/archive) as z,zipfile.ZipFile(root/archive,'w') as o:
+                for n in {*z.namelist(),member}:o.writestr(n,data if n==member else z.read(n))
+        def text(name,a,b):
+            def change(root):
+                t=(root/name).read_text(encoding='utf-8');self.assertIn(a,t);(root/name).write_text(t.replace(a,b),encoding='utf-8')
+            return change
+        first=lambda c:'B' if c=='A' else 'A'
+        sig=gate.strict_json((ROOT/signature).read_bytes())['signature']
+        cases=[(None,None),
+            (text('docs/assets/update.js',digest,other),'fingerprint differs from the approved workbook'),
+            (text('docs/assets/update.js','size: %d'%gate.TARGET['size'],'size: 1'),'fingerprint differs from the approved workbook'),
+            (text('docs/offline/migrate_progress.py',digest,other),'fingerprint differs from the approved workbook'),
+            (text('docs/offline/migrate_progress.py','OFFICIAL_TARGET_SHA256 = ','PIN = '),'missing or ambiguous'),
+            (text('docs/assets/signature.js',pins['key'],other),'different release keys'),
+            (text(listing,digest,other),'signature is not valid'),
+            (text(signature,sig,first(sig[0])+sig[1:]),'signature is not valid'),
+            (text(signature,pins['key'],other),'another key or method'),
+            (text(signature,'RSA-PSS-SHA256','none'),'another key or method'),
+            (text(signature,'{','{"practice": true, '),'practice signature can never'),
+            (lambda r:rezip(r,'SHA256SUMS.txt',b'changed'),'different signed lists'),
+            (lambda r:rezip(r,'README.md',b'changed'),'does not match the ZIP'),
+            (lambda r:rezip(r,'extra.txt',b'added'),'does not match the ZIP')]
+        with patch.object(gate,'TEST_KEYS',frozenset()):
+            for i,(change,reason) in enumerate(cases):
+                with self.subTest(case=i,reason=reason),tempfile.TemporaryDirectory() as d:
+                    root=Path(d)
+                    for n in names:(root/n).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/n,root/n)
+                    if change is None:gate.release_signature(root,profile,manifest);continue
+                    change(root)
+                    with self.assertRaisesRegex(ValueError,reason):gate.release_signature(root,profile,manifest)
+            with self.assertRaisesRegex(ValueError,'differs from the approved key'):gate.release_signature(ROOT,{**profile,'release_key':other},manifest)
+            with self.assertRaisesRegex(ValueError,'Manifest differs'):gate.release_signature(ROOT,profile,{**manifest,'sha256':other})
+    def test_throwaway_key_never_released(self):
+        manifest=gate.strict_json((ROOT/'docs/releases/latest.json').read_bytes());key=gate.updater_pins(ROOT)['key']
+        with patch.object(gate,'TEST_KEYS',frozenset({key})),self.assertRaisesRegex(ValueError,'test key can never'):
+            gate.release_signature(ROOT,{'alignment_target':gate.TARGET,'release_key':key},manifest)
+        self.assertTrue(gate.TEST_KEYS)
+        # The build's test key, the Owner's practice keys and the key in the published test vectors.
+        for known in ('7b820fe4890bfbb3','9d51d0952fb7ada2','7d21b73ee36d7b6b','359f686021ed943f'):self.assertEqual(sum(k.startswith(known) for k in gate.TEST_KEYS),1)
+    def test_replaced_key_never_released(self):
+        manifest=gate.strict_json((ROOT/'docs/releases/latest.json').read_bytes());key=gate.updater_pins(ROOT)['key']
+        with patch.object(gate,'TEST_KEYS',frozenset()),patch.object(gate,'RETIRED_KEYS',frozenset({key})),self.assertRaisesRegex(ValueError,'replaced release key'):
+            gate.release_signature(ROOT,{'alignment_target':gate.TARGET,'release_key':key},manifest)
 
 class TLSTests(unittest.TestCase):
     def test_origin_policy(self):

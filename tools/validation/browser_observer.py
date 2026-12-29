@@ -22,8 +22,8 @@ CONTROL_PATH = 'privacy-control'
 CONTROL_BODY = 'SYNTHETIC-CONTROL-NOT-REAL-DATA'
 MAX_JOURNAL = 16 * 1024 * 1024
 RUN_SECONDS = 900
-UA = {'chromium': r'Mozilla/5\.0 \(X11; Linux x86_64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) HeadlessChrome/159\.0\.8154\.6 Safari/537\.36',
-      'firefox': r'Mozilla/5\.0 \(X11; Linux x86_64; rv:159\.0\) Gecko/20100101 Firefox/159\.0'}
+UA = {'chromium': r'Mozilla/5\.0 \(X11; Linux x86_64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) HeadlessChrome/161\.0\.8219\.4 Safari/537\.36',
+      'firefox': r'Mozilla/5\.0 \(X11; Linux x86_64; rv:162\.0\) Gecko/20100101 Firefox/162\.0'}
 # Every header these exact browsers send for these pages, with every value allowed. Anything else is unexplained.
 HEADERS = {
     'host': r'127\.0\.0\.1:\d+', 'connection': 'keep-alive', 'pragma': 'no-cache', 'cache-control': 'no-cache|max-age=0',
@@ -33,7 +33,7 @@ HEADERS = {
     'accept-encoding': 'gzip, deflate, br, zstd', 'accept-language': r'en-US(?:,en;q=0\.\d)?', 'upgrade-insecure-requests': '1',
     'sec-fetch-site': 'none|same-origin', 'sec-fetch-mode': 'navigate|no-cors|cors', 'sec-fetch-user': r'\?1',
     'sec-fetch-dest': 'document|style|script|image|empty', 'priority': r'u=[0-7](?:, i)?|i',
-    'sec-ch-ua': r'"HeadlessChrome";v="159", "Not/A\)Brand";v="8", "Chromium";v="159"', 'sec-ch-ua-mobile': r'\?0', 'sec-ch-ua-platform': '"Linux"',
+    'sec-ch-ua': r'"HeadlessChrome";v="161", "Chromium";v="161", "Not;A=Brand";v="24"', 'sec-ch-ua-mobile': r'\?0', 'sec-ch-ua-platform': '"Linux"',
 }
 
 
@@ -58,6 +58,12 @@ def page_files(docs, page):
         p, _, version = name.partition('?v=')
         need(hashlib.sha256((Path(docs) / p).read_bytes()).hexdigest()[:16] == version, 'page refers to an unverified file: ' + p)
     return [page, *files, *(['site-config.json'] if page == 'index.html' else [])]
+
+
+def signed_files(docs):
+    """The signed release list and its signature, which every upgrade loads first."""
+    version = json.loads((Path(docs) / 'releases/latest.json').read_text(encoding='utf-8'))['version']
+    return [f'releases/v{version}_SHA256SUMS.txt', f'releases/v{version}_SHA256SUMS.sig.json']
 
 
 def check_run(events, rules):
@@ -174,11 +180,11 @@ class Journal:
 
 class Observer:
     """Watch one browser session with one page."""
-    def __init__(self, base, docs, engine, journal, server_log, case, target=None, control=False):
+    def __init__(self, base, docs, engine, journal, server_log, case, extra=(), control=False):
         self.base, self.docs, self.engine, self.journal, self.case, self.control = base, Path(docs), engine, journal, case, control
         icon = hashlib.sha256((self.docs / FAVICON).read_bytes()).hexdigest()[:16]
         self.icon = f'{FAVICON}?v={icon}'
-        self.approved = {self.icon, *page_files(docs, 'index.html'), *page_files(docs, 'update.html'), *([target] if target else [])}
+        self.approved = {self.icon, *page_files(docs, 'index.html'), *page_files(docs, 'update.html'), *extra}
         self.events, self.ids, self.phase = [], {}, 'load'
         self.server_log, self.taken = server_log, len(server_log)
 

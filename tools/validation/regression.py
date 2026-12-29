@@ -59,7 +59,7 @@ def verify_output(data,target,report,with_baseline):
     profile=PROFILE['approved_workbooks'][TARGET_NAME]; w=Workbook(data,profile); base=Workbook(target.read_bytes(),profile)
     require(set(w.index)==set(base.index),'Output IDs differ')
     require(w.formulas==base.formulas,'Output formulas differ')
-    require(w.calc()['populated_formula_caches']==0,'Stale formula caches')
+    require(w.calc(None)['populated_formula_caches']==0,'Stale formula caches')
     require(w.w.find('.//'+N+'workbookView').get('activeTab','0')=='0','Dashboard not active')
     normalized={}
     for pid,(sheet,row,personal) in w.index.items():

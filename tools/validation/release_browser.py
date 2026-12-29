@@ -1,4 +1,4 @@
-"""SEC-01D focused synthetic browser tests for independently approved final v3.2.0 target."""
+"""SEC-01D focused synthetic browser tests for independently approved final v3.3.0 target."""
 from pathlib import Path
 import sys,json,hashlib,shutil,contextlib,traceback,argparse,importlib.metadata
 parser=argparse.ArgumentParser(description=__doc__)
@@ -9,7 +9,7 @@ parser.add_argument('--executable',type=Path)
 parser.add_argument('--tls-receipt',required=True,type=Path)
 parser.add_argument('--tls-receipt-sha256',required=True)
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from browser_observer import Observer, page_files, supervised
+from browser_observer import Observer, page_files, signed_files, supervised
 journal=supervised(__file__);a=parser.parse_args(); ROOT=a.root.resolve();base=a.output.resolve()
 if base.is_relative_to(ROOT):parser.error('Evidence must remain outside the repository')
 if ROOT != Path(__file__).resolve().parents[2]:parser.error('Use runner inside authenticated repository export')
@@ -32,15 +32,15 @@ def save(): (folder/'results.json').write_text(json.dumps(result,indent=2)+'\n')
 with contextlib.ExitStack() as stack:
  try:
   from playwright.sync_api import sync_playwright
-  result['playwright_version']=importlib.metadata.version('playwright');result['greenlet_version']=importlib.metadata.version('greenlet');assert result['playwright_version']=='1.65.3' and result['greenlet_version']=='3.5.6', 'Wrong dependency versions'
+  result['playwright_version']=importlib.metadata.version('playwright');result['greenlet_version']=importlib.metadata.version('greenlet');assert result['playwright_version']=='1.66.1' and result['greenlet_version']=='3.5.6', 'Wrong dependency versions'
   import playwright
   manifest=Path(playwright.__file__).parent/'driver/package/browsers.json'
   if manifest.is_file():result['browser_manifest']=json.loads(manifest.read_text())
   received=[];url=stack.enter_context(https_server(ROOT/'docs',a.tls_receipt,a.tls_receipt_sha256,approval,engine,received=received));pw=stack.enter_context(sync_playwright())
   browser=getattr(pw,engine).launch(**launch_options(engine,a.executable));stack.callback(browser.close);result['browser_runtime']=verify_launched_browser(browser,engine); result['tls_receipt_sha256']=a.tls_receipt_sha256
  except Exception as e:result['tests'].append({'test':'startup','status':'BLOCKED','error':str(e)[:2000]});result['counts']={'PASS':0,'FAIL':0,'BLOCKED':1};save();sys.exit(1)
- for version,mode in [('3.1.0','latest'),('3.0.0','local')]:
-  rec={'test':version+' '+mode,'status':'FAIL'};result['tests'].append(rec);out=folder/(version+'.xlsx');report=folder/(version+'.json');download='releases/'+target.name+'?sha256='+expected;watch=Observer(url,ROOT/'docs',engine,journal,received,rec['test'],download);
+ for version,mode in [('3.2.0','latest'),('3.1.0','latest'),('3.0.0','local')]:
+  rec={'test':version+' '+mode,'status':'FAIL'};result['tests'].append(rec);out=folder/(version+'.xlsx');report=folder/(version+'.json');download='releases/'+target.name+'?sha256='+expected;watch=Observer(url,ROOT/'docs',engine,journal,received,rec['test'],[*signed_files(ROOT/'docs'),download]);
   try:
    old=next(rel.glob('*_v'+version+'_*.xlsx'));src=folder/(version+'-synthetic-input.xlsx');progress={**hist,'MCU-000001':{'status':'Completed','completed_on':'2026-11-02','rating':8.5},'OPT-000001':{'status':'In Progress'}}
    if version=='3.1.0':progress['MCU-000728']={'status':'Completed','completed_on':'2026-11-03','rating':6.75}
@@ -58,7 +58,7 @@ with contextlib.ExitStack() as stack:
    data=json.loads(report.read_text());rec.update(t.structural_verify(target,out,progress));assert {e['id'] for e in data['historical_progress']}==set(t.HIST);assert all(set(e['copied_fields'])=={'status','rating','completed_on'} for e in data['historical_progress']);assert not data['removed'];
    assert {x['id'] for x in data['moved']}==t.TARGETS[expected]['moves'][version]
    assert all(t.sha(p)==h for p,h in before.items())
-   rec['monitor']=watch.judge({'load':page_files(ROOT/'docs','index.html'),'upgrade page':page_files(ROOT/'docs','update.html'),'select':[],'submit':[download] if mode=='latest' else []},names);assert rec['monitor']['status']=='PASS',str(rec['monitor'])
+   rec['monitor']=watch.judge({'load':page_files(ROOT/'docs','index.html'),'upgrade page':page_files(ROOT/'docs','update.html'),'select':[],'submit':[*signed_files(ROOT/'docs'),*([download] if mode=='latest' else [])]},names);assert rec['monitor']['status']=='PASS',str(rec['monitor'])
    rec.update(status='PASS',report_result=data['result'],moves=data['moved'],historical_ids=t.HIST,copied_fields=data['copied_fields'],inputs_unchanged=True,output_sha256=t.sha(out),report_sha256=t.sha(report))
   except Exception as e:
    rec['failure']=str(e);rec['trace']=traceback.format_exc()[-2500:]

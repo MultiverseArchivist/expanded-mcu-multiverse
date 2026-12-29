@@ -1,6 +1,6 @@
 {
   "profile_version": 2,
-  "approved_release": "3.2.0",
+  "approved_release": "3.3.0",
   "inventory_sheets": {
     "Canon Release Checklist": "main",
     "Optional & Excluded": "optional",
@@ -21,9 +21,9 @@
     ],
     "rating": [
       "rating",
-      "rating (1–10)",
+      "rating (1\u201310)",
       "rating (1-10)",
-      "personal rating (1–10)",
+      "personal rating (1\u201310)",
       "personal rating (1-10)"
     ],
     "completed_on": [
@@ -230,6 +230,96 @@
           "role": "aggregate marker"
         }
       }
+    },
+    "MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx": {
+      "sha256": "d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d",
+      "parts": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "xl/_rels/workbook.xml.rels",
+        "xl/metadata1.xml",
+        "xl/sharedStrings.xml",
+        "xl/styles.xml",
+        "xl/theme/theme1.xml",
+        "xl/workbook.xml",
+        "xl/worksheets/ce2b18.xml",
+        "xl/worksheets/ce2b19.xml",
+        "xl/worksheets/ce2b20.xml",
+        "xl/worksheets/sheet1.xml",
+        "xl/worksheets/sheet10.xml",
+        "xl/worksheets/sheet11.xml",
+        "xl/worksheets/sheet12.xml",
+        "xl/worksheets/sheet15.xml",
+        "xl/worksheets/sheet16.xml",
+        "xl/worksheets/sheet17.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/worksheets/sheet20.xml",
+        "xl/worksheets/sheet3.xml",
+        "xl/worksheets/sheet4.xml",
+        "xl/worksheets/sheet5.xml",
+        "xl/worksheets/sheet6.xml",
+        "xl/worksheets/sheet7.xml",
+        "xl/worksheets/sheet8.xml",
+        "xl/worksheets/sheet9.xml"
+      ],
+      "sheets": {
+        "Dashboard": "visible",
+        "Marathon Hub": "visible",
+        "Multiverse Map": "visible",
+        "Getting Started": "visible",
+        "Canon Release Checklist": "visible",
+        "Optional & Excluded": "visible",
+        "Documentaries & Extras": "visible",
+        "Future Releases": "visible",
+        "Franchise Progress": "visible",
+        "Series Progress": "visible",
+        "Continuity Progress": "visible",
+        "Ratings Insights": "visible",
+        "Viewing Pace": "visible",
+        "Link Integrity": "hidden",
+        "Version History": "hidden",
+        "Reporting IDs": "hidden",
+        "Calculation Foundation": "hidden",
+        "Entry ID Guide": "hidden",
+        "Inventory Integrity Index": "hidden"
+      },
+      "formula_count": 73605,
+      "formula_digest": "62e7c95934b702e328eea3aba4c4cf6c86b744440c2ea81e450075137746a187",
+      "force_full_calc": null,
+      "blank_historical_roles": {
+        "DOC-000001": {
+          "sheet": "Documentaries & Extras",
+          "role": "aggregate marker"
+        },
+        "DOC-000025": {
+          "sheet": "Documentaries & Extras",
+          "role": "aggregate marker"
+        },
+        "DOC-000031": {
+          "sheet": "Documentaries & Extras",
+          "role": "aggregate marker"
+        },
+        "DOC-000037": {
+          "sheet": "Documentaries & Extras",
+          "role": "excluded unitemized unit"
+        },
+        "DOC-000038": {
+          "sheet": "Documentaries & Extras",
+          "role": "excluded unitemized unit"
+        },
+        "DOC-000083": {
+          "sheet": "Documentaries & Extras",
+          "role": "excluded unitemized unit"
+        },
+        "DOC-000084": {
+          "sheet": "Documentaries & Extras",
+          "role": "excluded unitemized unit"
+        },
+        "OPT-000037": {
+          "sheet": "Optional & Excluded",
+          "role": "aggregate marker"
+        }
+      }
     }
   },
   "approved_distributions": {
@@ -274,6 +364,21 @@
         "licenses/MIT.txt",
         "migrate_progress.py"
       ]
+    },
+    "MCU_Community_v3.3.0_Distribution.zip": {
+      "sha256": "2768d5c184047604fa70715e3869adf0e953053e70f629ee570273691e8b02de",
+      "members": [
+        "LICENSING.md",
+        "MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx",
+        "README.md",
+        "RELEASE_NOTES.md",
+        "SHA256SUMS.sig.json",
+        "SHA256SUMS.txt",
+        "UPGRADE.md",
+        "licenses/CC-BY-NC-SA-4.0.txt",
+        "licenses/MIT.txt",
+        "migrate_progress.py"
+      ]
     }
   },
   "vendor": {
@@ -298,6 +403,12 @@
       "optional": 115,
       "documentary": 147,
       "future": 18
+    },
+    "3.3.0": {
+      "main": 732,
+      "optional": 115,
+      "documentary": 147,
+      "future": 18
     }
   },
   "approved_public_text_and_code": {
@@ -305,87 +416,84 @@
     ".github/ISSUE_TEMPLATE/feature-request.md": "5f8f8f31a63ce8cc023247a4f9386d401a6e6c179331dfbd3c854bb104de8183",
     ".github/ISSUE_TEMPLATE/workbook-bug.md": "f83ea526aec94249dd342516a2e22da993621c64c447112a3e42970caf313fe1",
     ".github/pull_request_template.md": "ec077034519a507b2b0021ca9a4b7dd60edd4b3504482d72c1cac0f699076629",
-    ".github/workflows/validate.yml": "1cc66a6cd8635cda35fa330dbc12ca5de20237344f0690683e5de6a623937375",
+    ".github/workflows/validate.yml": "848df9a961aeb5d750c0aab319356341a5b36f595ed03f747a096aa46b8d8e58",
     "ACCESSIBILITY.md": "65d6c3253204f0399aa63b3e08b38b800e798a076afa2af978e6e8ae9da375e4",
-    "CHANGELOG.md": "a785d578449359dd7ad0701b673fd0cd11206565486ff60a9f65653fcae0dc1c",
+    "CHANGELOG.md": "fcfd86658992119855ca418bd685ecdf752eee1a4b68adfae2cb0f0e5b13f327",
     "CODE_OF_CONDUCT.md": "4cb77f0d188bb635948991d1b719620a5d820b9b216aab2490a7d922dd409dfa",
     "CONTRIBUTING.md": "485d406ee749316302194682f8a1bc66009fcf21ea555b9c997975f8a62cab32",
-    "DEPLOYMENT.md": "58f8bbe82cbe1bc303a2ffac4e3b4853c4dd6be8c286e948698d35319a9c9317",
+    "DEPLOYMENT.md": "bbb4c374962c4a6a19b559149b1e6bb8ec79b10f5e027212a1e334a1ae2749ca",
     "FEEDBACK.md": "016d88501173e315d33ec7c6e4b3237898471669502a8fa6825fdcb0e76dd155",
-    "LICENSING.md": "df9ea093a9d009b152bc58883de54992dbdd016457910b5c15feeeeb5c0e4215",
+    "LICENSING.md": "59ec3a151cf81877cb148c32a4f52c9449cf442e556ef01c9bcd6d8e8e684266",
     "MODERATION.md": "c19aec4d7ed22ae096f12926133862eec5a021d01cbedd8b94969f71c9e50ca3",
-    "PRIVACY.md": "acde556e4e04f2bf1a78bf61dfebb953e2c51082b94eb2aa07819cdfb79b58d2",
-    "README.md": "f2aca7f84ace0523cdcf493a265eeca377b151d2c7490b99cfc7dd0af2ce33c4",
-    "RELEASE_MAINTENANCE.md": "10970eba36a87280f7893f5d81e872bb1a4b2e84e2e9d03dc1a02ea821a5e36b",
-    "SECURITY.md": "ab0c6d69970b344c18eba34d24c815986974a24760c4d88bdcf9048b2101e8ee",
+    "PRIVACY.md": "dbd497942f45f323bfa21614fb2abc2a614585ce5b2c236175a57add1fda3b3f",
+    "README.md": "23c2591acb6dd09815d32c14804c6f69fad5427fb6a21c5d58ac0bc802b7c1fa",
+    "RELEASE_MAINTENANCE.md": "846e3cd264e42d9cd07363e025a1321a7381faf07769aeb9abecb42690c3419d",
+    "SECURITY.md": "b268a757cb0ab4be82adbc9f5957d658d25bd52abb79b0f9b933a7d864b325cf",
     "docs/.nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "docs/assets/favicon.svg": "676e2b512c0bd874d076e59d5c355a1cffa1eab67bf1e689105152d01d54f87a",
-    "docs/assets/migration-messages.js": "9dcd003bc3a46f892422bab5b47578d330e5127a66301b4d912adde8ff7f3b57",
-    "docs/assets/release-verifier.js": "b75d719bc62c683a3162da652b0bb3bb3e79f53eee52d6a56d95e67a24a6aa17",
+    "docs/assets/migration-messages.js": "71e234eed216cc8bb2a83dc0e6b12f483acc0594be2a92e009b0de34540eb895",
+    "docs/assets/signature.js": "a10eb42680dd8522d064f8a578a2eb208d787ec494a5d888fd91100fb30e5be9",
     "docs/assets/site.css": "e0cc961512ccd7de0b3cbec5474d9493bcdc965b5df4ec5b3e66f4d214848eb7",
-    "docs/assets/site.js": "1f4a5cd478f107480784727fb4834b5aface752be3e7f4edd28c31286bfb518e",
-    "docs/assets/update.js": "75aab749f1aa136f5ce7c8097616fa1f5a9ea5810e88f8fc0b8f85b9b9235cf3",
-    "docs/changelog.html": "bfbd52444dbb9af3de2b7bc72cb649bcf8bb52f6294685c35d29a24ffe7ee205",
-    "docs/getting-started.html": "4e936f90085c2a24b45a05be0bf0315d2b34219ccb09c8b33fb4b23db63903f1",
-    "docs/index.html": "affe7913de7b0b4c230b6eeb31a8cd0bc9f9d994902b45834ce914bfbd301225",
+    "docs/assets/site.js": "5037bc81f7a19951e412702a9b1ce4ee73c6aa140e577dd6366b342f6adea034",
+    "docs/assets/update.js": "4450cd9b875bcc9ae27694b615149f248c7d05840a55362d19053813e28dd9d8",
+    "docs/changelog.html": "42b675e45d6b107b355b3957c5dbef8da7fcdc904d755acde922e21e2cd5eab3",
+    "docs/getting-started.html": "e4a3daecd921d15fe2ff72d4ae650a418ec63789284462630f8ac7bcd52979e6",
+    "docs/index.html": "829e0f297b6e72ce10ee23ffe86facb609d6975bd8167d46ac6a3a1330cd90f9",
     "docs/licenses/CC-BY-NC-SA-4.0.txt": "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd",
     "docs/licenses/MIT.txt": "099f34e7aee4a9f865d6a8d316e3adc8a97a436cf7fa49fb6aab9f449ef243b0",
-    "docs/methodology.html": "229e0b08929658ec734abfa3e90f29c3ff85b5ae02138289b93f22a486357725",
-    "docs/migration.js": "f45eeb134fc64605b03b1d1dc4b0e4b92b9d56971ed3832af8cfc3fccafdd0c2",
-    "docs/offline/UPGRADE.md": "c42fc867ba66ef12ad75ad60d3f2f4f40aba7bc5ea4f6b4d144d1c6a7a4aade3",
-    "docs/offline/migrate_progress.py": "bf81a59031ba1ef8748aa9b0bb6f955afd4d05fbd5d0018451c0ab36e5f395e6",
-    "docs/releases/latest.json": "02a8fa02bad33f1d28a20610613a0be2c9b25b37aa743573f69ed7ffd5bb7902",
+    "docs/methodology.html": "77fe8456df23dff00da49a37fe2d0f44994ea463c6033b9b959bb99cbb7f07cd",
+    "docs/migration.js": "0a90874d7847d58c6e534daf90b3ea8eb453da2e3c2d311b0707c4c65a348826",
+    "docs/offline/UPGRADE.md": "ee5d34ef2e68ab35e92b781fa39dc7391ecf0cef09ce5cd2b521059d9ccedf31",
+    "docs/offline/migrate_progress.py": "e5f6bddbf22b4c96559df155f14385d8579eb0132853c22c36e9960003ba1a4d",
+    "docs/releases/latest.json": "bace91b7ac975952045e9eb58b8f6e92e993c31e619c28cab84cc958595c3232",
     "docs/releases/v3.0.0.md": "69fe0b7f38e458d5159d078baf37840bcc5ede1e876cf015c63c9f211fc4d2a4",
     "docs/releases/v3.1.0.md": "1da5ee2517358de5fe7db4dd4ca26367c93df56070f656a2fcde06b86645e3e3",
     "docs/releases/v3.2.0.md": "a9316b643611e98e82166067a5e6616e2987bd4454b1da7fd7102a04860576d4",
+    "docs/releases/v3.3.0.md": "de564553ae424c691044c6f4e2d3fca0cde9fb64eeb920d27916df023187c65d",
+    "docs/releases/v3.3.0_SHA256SUMS.sig.json": "1d5f8ea5a7c9af637694319d4ca75bfc961c942faa2b05b31f7da543c89adc23",
+    "docs/releases/v3.3.0_SHA256SUMS.txt": "609c3a91db182761abc4bcc9955d6cf78b1ada088296074e885e67bca634a414",
     "docs/site-config.json": "a0945410be52eade68eb290b64e0d17995257912162c94a6da56e0c8eb06fb8d",
-    "docs/update.html": "716153ec73203b7f53939abae4a334527aa02c58c4c6b481d8b401195ac8e13e",
+    "docs/update.html": "5eea1c601cb7bdcb2463491ab8fd70dee9879255f38e35551419249a4e63b5bb",
     "docs/vendor/JSZip-LICENSE.markdown": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4",
     "docs/vendor/THIRD_PARTY_NOTICES.md": "69821a8d862c516f94e957cc276a67266bf71c5590f533c0d7a7f60032881725",
     "docs/vendor/jszip-3.10.1.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
     "licenses/CC-BY-NC-SA-4.0.txt": "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd",
     "licenses/MIT.txt": "099f34e7aee4a9f865d6a8d316e3adc8a97a436cf7fa49fb6aab9f449ef243b0",
     "tools/fingerprint_assets.py": "9df1c488654cfbb88d9c6cf50b0741dad94b7c9061d66de15eba5e3fe144c4ce",
-    "tools/validation/README.md": "69e60bcc6c305593860766344e21f820d7a8bfa353083bc783def9941090569b",
-    "tools/validation/RELEASE_VERIFIER.md": "813e0cc1fcbaea197f3020d29d09f63b64c86d0d4b43b0fc98f88ad96ed88684",
-    "tools/validation/browser_guard.py": "63df186dc3fe2894a7e4cc11dfa57baf45005a503daebf6cb63a5ea19d3da720",
-    "tools/validation/browser_observer.py": "3490341f3619c05f42053a48d0e55a0d593282d9abc86e4a9b780537f4967de8",
-    "tools/validation/browser_privacy_probe.py": "f610d373d78cadbc84fc9bf155ca9d6c3775c6fb8b323fc1aae05c65d403bd62",
-    "tools/validation/browser_signed_probe.py": "6ffce64d470f116d6aaaef97af5131dfc910247bff1c6caa94daa635b78b348b",
-    "tools/validation/browser_target_probe.py": "1bb7a6050da7250a90025cdef1f89305774615a1b5167247e42f41c73a19de7b",
+    "tools/validation/README.md": "ba5cc7d9d1dcd217d64dd93769603a38ab452778f9a81e5f7012b65318bfbf7b",
+    "tools/validation/browser_guard.py": "33420854ad3f3579e9d7362184f1f934333baff10fdf08fac85edd79e322dfa9",
+    "tools/validation/browser_observer.py": "dc437c86d223342da5f1fd5555e8b2c0c856ee7321b21a922d0c868c4b4e9632",
+    "tools/validation/browser_privacy_probe.py": "b8a98d4d77d54a1d6b6df369d63a00ce45e53bccae0425da6fdc15d814e07395",
+    "tools/validation/browser_target_probe.py": "97551ff27626fb36e238d746af8b5080ca948202bb62ea2a983d1721688b5211",
     "tools/validation/browser_tls_probe.py": "a000eac76b0d312838e985d5b880afa8154238c800348da355fea98f60c4968a",
-    "tools/validation/ce2c_js_unit.mjs": "cc3faaf967d062713476b91355c35c8880174d55fba391e41e99d160e25644d7",
-    "tools/validation/ce2c_regression.py": "d467df17b7dcf89535db76b2e44b73f4bb56bacdc0369edd7ccbd7289aa729d9",
+    "tools/validation/ce2c_js_unit.mjs": "c1600cebe6a156f45b4d73eee0e2b1447546f826c03986074fc68974fee2b788",
+    "tools/validation/ce2c_regression.py": "e355a56c5f86437b5d5aa6307d6115499744bfb7c4c891a680058b08002f4eff",
     "tools/validation/disposable_tls.py": "98323e449915d7d8ecec76e92766330e9a70cc9061d52defa2961ee79bfd6830",
     "tools/validation/fixture_v300_v310.json": "70df5a9e91d3fcd184cbf728b0cb861aae95a4d643006401084b960d0d5d8ece",
-    "tools/validation/fixtures/release_verifier/README.md": "70e1a69e82858432a582f0e0b2f9b26db067d447cb579c152b913dfd38100b3c",
-    "tools/validation/fixtures/release_verifier/package.bin": "0657b32dccd3e218f0a1e6b61b02850b98caf26b488a9a4699cc2d429bcef11e",
-    "tools/validation/fixtures/release_verifier/unsigned-negative.json": "c4ea05a0f38f53de5dfcd22866b7a903805207b4cc16f13d8b8ab2d5c31152cf",
     "tools/validation/integration_transition.py": "5b7a7b1926f86cbca31e0dede77ad752fd74270d722d9df4e967ceba7e98c209",
-    "tools/validation/legacy_fixture.py": "a989119558bcef1fc41b6f67d96b5c3c2a30863de6439e07b27f166dcdc6d7c0",
+    "tools/validation/legacy_fixture.py": "be96d6c832ca58bdb97502fb83d19a2741185de9bffd7ff6a3c0485abf264afd",
     "tools/validation/offline_historical.py": "80206380b855d732641c546e1ad34a768499ab74595ff6c966da1a12d45e74d8",
     "tools/validation/qualification_https.py": "5ee07db6ad34ddae8ef1afa5189a53c15b60d3c6c27a80a32ccf2d46f417df07",
-    "tools/validation/regression.py": "83f4b987fe0132b94ac98935df55092921ddaa1ee65af540450dc59aa08eef8f",
-    "tools/validation/release_browser.py": "fdbbcf34615aa1d1e0de8a5a7c95831031c30e4fe9c11e5ec8c77032948d2ae4",
-    "tools/validation/requirements-browser.txt": "b30279c769ca987a7d0b46473408269291388b2ee1251ee010686dcc5e7d4d22",
+    "tools/validation/regression.py": "2330fd0c0bd0b0de19854bd18fe7312f5f4828866de199478024f26fc1721260",
+    "tools/validation/release_browser.py": "c36df0f2b269630a869054b08f9f6f91e1cfa00f7c7e8f7ffa10855006f841c5",
+    "tools/validation/requirements-browser.txt": "7a162abbd6ad76037d6b48ac4d2106e16efbf1bf600f4531e66b380b53ffcc64",
     "tools/validation/security_fixtures.py": "7fc2b992c904f084c416bf4c8a76b22bf8966c52ab5ccb68c98468d1bb34aba5",
-    "tools/validation/signed_gate.mjs": "8f3e2b33baeb3e356609a54edf331925a98da5fb384acb3ed90e9bf27b75af06",
-    "tools/validation/successor_gate.py": "90cd8d156ffc9357c5565f274044f1084d7093a8075cb2e2bf01fd284bb0b291",
-    "tools/validation/test_browser_guard.py": "1ddc65d55e7b79d46ae9bbbd321ebe3e241c68c3fa28fbece880fac8c5a2015e",
-    "tools/validation/test_browser_observer.py": "1bcb996cf8ae41b1448ddb659f03d5efa112893c7d2ded33a05a7a002dce1475",
-    "tools/validation/test_c8_def001.py": "2d90c1ca9c9e47b4c814125709541bac8ff9818b5285fd4bd2ca0998821baaaf",
+    "tools/validation/successor_gate.py": "233bbd44cafd2b9fd07460a81ab388816f3768b154aa75ee7afd4ada9e74d739",
+    "tools/validation/test_browser_guard.py": "73c44346bfa6a71a297dab27aa1cca4d821bcfc02a80e9e0c8290fb3a6a59417",
+    "tools/validation/test_browser_observer.py": "a91f6ded0fcfb776fe8a1b28b9da74bf5514103e5a880bd032ba3c2405cf1e8d",
     "tools/validation/test_gate.py": "f1d551190370f63ae5d5ef16d7b6b29191ffa2f79b6bac1edf7a97107d52c8b3",
-    "tools/validation/test_method_a_alignment.py": "74be27447e2b2c3bef02c8dab92e2bbd56df5bc797461cea210bda82042fc01d",
-    "tools/validation/test_only_target.py": "7041367997e67ea1a19fdcdae37de2daa4e743be31d4cebaee08723cae9ae61d",
-    "tools/validation/test_release_verifier.mjs": "981805e9fb81cbc5c584ac9b2de6a15b049c04d6d573fdf9794f9e563a4e0cb3",
-    "tools/validation/test_successor_controls.py": "4ddd779dc0a8e5885a216c6af3380dbbb07a08b67b3d62fe575085c882e917d4",
-    "tools/validation/validate.py": "bd06154832b012e1f163a6bad5610bc03f37f1aeee1e9872a53792db2a157ae1"
+    "tools/validation/test_https_framing.py": "b6578eabbadc71968938f4f00da6b9fbe5b6857cd15aa1ee9537897960a9b289",
+    "tools/validation/test_only_target.py": "77aad8077dde7db65606c37554d89b07e1ed7cac743228a990f3012ab0d9d15f",
+    "tools/validation/test_release_alignment.py": "96d10ba2d16e459f78f2f8f371d3bcc8c1f2f068e1a491305d7e8b2f0a752d29",
+    "tools/validation/test_release_signature.mjs": "dc2edd18168e2c0684b55bc026063eded448e34bebe02bc50c422c4364a7656d",
+    "tools/validation/test_successor_controls.py": "bf974c9b38307035404f2dde17f3c4af4432dfcfb277750dce18af1fe87e3a78",
+    "tools/validation/validate.py": "db93b888e209314464dfaa82b8475f15de5e6de6847313cdf56ae643a80f25fd"
   },
   "activation": "APPROVED",
   "alignment_target": {
-    "file": "MCU_Expanded_Multiverse_Community_v3.2.0_181209DEC26_CST.xlsx",
-    "sha256": "8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad",
-    "size": 1616988
+    "file": "MCU_Expanded_Multiverse_Community_v3.3.0_262215DEC26_CST.xlsx",
+    "sha256": "d2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d",
+    "size": 1629492
   },
   "exact_transitions": {
     "3.0.0": [
@@ -427,9 +535,8 @@
         "to": "Optional & Excluded"
       }
     ],
-    "3.2.0": []
+    "3.2.0": [],
+    "3.3.0": []
   },
-  "signed_metadata": {
-    "deferred": "Owner decision 24 DEC 2026 built-in fingerprint"
-  }
+  "release_key": "b7e8198fb7ffe275cbca8ef94a2806d8cee658738e9735a32af94d2432d32271"
 }

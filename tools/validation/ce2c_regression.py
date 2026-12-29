@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Public CE-2C checkpoint and exact v3.2.0 integration tests; synthetic progress only.
-The CE-2C target is an external development input, never a published asset. The v3.2.0
-target is the exact published workbook in docs/releases. Each target has its own pins.
+"""Public CE-2C checkpoint and exact v3.3.0 integration tests; synthetic progress only.
+The CE-2C target is an external development input, never a published asset. The v3.3.0
+target is the exact official workbook in docs/releases, upgraded with the files of the release ZIP. Each target has its own pins.
 """
 import argparse, hashlib, json, shutil, subprocess, sys, tempfile, zipfile
 from contextlib import ExitStack
@@ -15,12 +15,12 @@ N='{'+m.NS+'}'
 # Per-target pins. The CE-2C row keeps the original historical expectations unchanged.
 TARGETS={
  'ab3604ea680c403d0b4f06326abaf3bba33d0a54cfd46c3066f748acc9f8d1a9':{'name':'CE-2C','moves':{'3.1.0':{'MCU-000728','FUT-000021'}}},
- '8f315a4a89a7bfa914532643fb2a372d2eb4d3264c5c3786428d8111573918ad':{'name':'v3.2.0','moves':{
+ 'd2ba6e5d111898d16086b595e32c8160e24a337f172048209dcbee2be379b11d':{'name':'v3.3.0','moves':{
   '3.0.0':{'FUT-000001','FUT-000002'},
-  '3.1.0':{'MCU-000728','FUT-000021','FUT-000001','FUT-000002','FUT-000022'},'same':set()}},
+  '3.1.0':{'MCU-000728','FUT-000021','FUT-000001','FUT-000002','FUT-000022'},'3.2.0':set(),'same':set()}},
 }
 HIST=['OPT-000037','DOC-000001','DOC-000025','DOC-000031','DOC-000037','DOC-000038','DOC-000083','DOC-000084']
-CASES=['v300','v310','untouched','ce2c','invalid_role','blank_role','unexpected_component','external_relationship']
+CASES=['v300','v310','v320','untouched','ce2c','invalid_role','blank_role','unexpected_component','external_relationship']
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def req(b,msg):
     if not b: raise AssertionError(msg)
@@ -65,7 +65,7 @@ def structural_verify(target,out,expected):
                 if path not in base.paths.values() and path!='xl/workbook.xml':req(z.read(path)==o.read(path),'package part changed '+path);continue
                 x=ET.fromstring(z.read(path)); y=ET.fromstring(o.read(path))
                 if path=='xl/workbook.xml':
-                    cp=y.find(N+'calcPr');req(cp is not None and all(cp.get(k)==v for k,v in {'calcMode':'auto','fullCalcOnLoad':'1','forceFullCalc':'1'}.items()),'calculation flags')
+                    cp=y.find(N+'calcPr');req(cp is not None and all(cp.get(k)==v for k,v in {'calcMode':'auto','fullCalcOnLoad':'1','forceFullCalc':None}.items()),'calculation flags')
                     for t in (x,y):
                         c=t.find(N+'calcPr')
                         if c is not None:
@@ -138,10 +138,11 @@ def main():
             except Exception as e:
                 message=str(e);blocked=any(x in message for x in ('SEC-01D BLOCKED','ERR_BLOCKED_BY_ADMINISTRATOR',"Executable doesn't exist",'Host system is missing dependencies','Failed to launch','No module named'))
                 status='BLOCKED' if blocked else 'FAIL';result['tests']=[{'case':'browser_startup','status':status,'error':message[:1200]}];result['counts']={status:1};a.results.write_text(json.dumps(result,indent=2)+'\n');print(message);return 1
+        with zipfile.ZipFile(rel/json.loads((rel/'latest.json').read_text())['distribution']['file']) as z:z.extractall(d/'kit')
         for case in cases:
             rec={'case':case,'status':'FAIL'};result['tests'].append(rec)
             try:
-                old=next(rel.glob('*_v3.0.0_*.xlsx')) if case=='v300' else next(rel.glob('*_v3.1.0_*.xlsx')) if case!='ce2c' else target
+                old=next(rel.glob('*_v3.%s.0_*.xlsx'%case[2])) if case in ('v300','v320') else next(rel.glob('*_v3.1.0_*.xlsx')) if case!='ce2c' else target
                 progress={**historical,'MCU-000001':{'status':'Completed','completed_on':'2026-11-02','rating':8.5},'OPT-000001':{'status':'In Progress'}}
                 if case=='v310':progress['MCU-000728']={'status':'Completed','completed_on':'2026-11-03','rating':6.75}
                 if case=='untouched':progress={'MCU-000001':progress['MCU-000001']}  # The eight historical rows keep their default Not Started.
@@ -158,7 +159,7 @@ def main():
                     ET.SubElement(r,'{'+m.PACKAGE_REL+'}Relationship',{'Id':'rIdSynthetic','Type':m.REL_PREFIX+'externalLink','Target':'https://example.invalid/','TargetMode':'External'})
                     archive_edit(target,new,{path:ET.tostring(r,encoding='utf-8',xml_declaration=True)})
                 out=d/(case+'-out.xlsx');rp=d/(case+'-report.json'); before={str(p):sha(p) for p in (old,src,target,new)}
-                cmd=[sys.executable,'-B',str(ROOT/'docs/offline/migrate_progress.py'),str(src),str(new),'--output',str(out),'--report',str(rp)]
+                cmd=[sys.executable,'-B',str(d/'kit/migrate_progress.py'),str(src),str(new),'--output',str(out),'--report',str(rp)]
                 if case=='v300':cmd+=['--old-baseline',str(old)]
                 if sha(new)!=m.OFFICIAL_TARGET_SHA256:
                     if session:
@@ -173,7 +174,7 @@ def main():
                     req(code==2 and not out.exists(),'expected rejection');req(('asset role' if case.endswith('role') else 'member' if case=='unexpected_component' else 'external workbook relationship') in (r.get('error') or '').lower(),'unexpected rejection reason');rec['status']='PASS'
                 else:
                     req(code==0 and out.exists(),'migration unsuccessful');rec.update(structural_verify(target,out,progress));req({e['id'] for e in r['historical_progress']}==set(HIST)&set(progress),'history report IDs');req(all(set(e['copied_fields'])=={'status','rating','completed_on'} for e in r['historical_progress']),'history fields missing');rec['historical_ids']=[i for i in HIST if i in progress];rec['copied_fields']=r['copied_fields'];rec['moves']=r['moved'];rec['new_entries']=len(r['new_entries']);rec['removed_entries']=len(r['removed']);req(not r['removed'],'lost permanent ID')
-                    moves=pins['moves'].get({'v300':'3.0.0','v310':'3.1.0','untouched':'3.1.0'}.get(case,'same'))
+                    moves=pins['moves'].get({'v300':'3.0.0','v310':'3.1.0','v320':'3.2.0','untouched':'3.1.0'}.get(case,'same'))
                     if moves is not None:req({x['id'] for x in r['moved']}==moves,'transition discrepancy')
                     rec['status']='PASS'
             except Exception as e:rec['failure']=str(e)

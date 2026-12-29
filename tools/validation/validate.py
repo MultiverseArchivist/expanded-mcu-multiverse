@@ -112,8 +112,8 @@ class Workbook:
         from successor_gate import clean_progress
         clean_progress(self.index, self.roles, self.profile['inventory_sheets'], blank_roles or {})
         require(all(not x.strip() for x in self.shared),'Unapproved shared-string payload (review new schema)')
-    def calc(self):
-        props=self.w.find(N+'calcPr'); require(props is not None and all(props.get(k)==v for k,v in {'calcMode':'auto','fullCalcOnLoad':'1','forceFullCalc':'1'}.items()),'Calculation settings')
+    def calc(self, force='1'):
+        props=self.w.find(N+'calcPr'); require(props is not None and all(props.get(k)==v for k,v in {'calcMode':'auto','fullCalcOnLoad':'1','forceFullCalc':force}.items()),'Calculation settings')
         return {'formula_count':len(self.formulas),'populated_formula_caches':self.caches,'chart_parts':sum(n.startswith('xl/charts/') for n in self.parts),'calc_chain': 'xl/calcChain.xml' in self.parts,'dynamic_array_metadata': 'xl/metadata1.xml' in self.parts}
 
 class Links(HTMLParser):
@@ -136,7 +136,7 @@ def check_links(root):
     return count
 
 def public_gate(root, development=False, approved_manifest=None):
-    from successor_gate import strict_json, verify_controls, signed_metadata, verify_transitions
+    from successor_gate import strict_json, verify_controls, release_signature, verify_transitions
     profile = strict_json((root/'tools/validation/profile.json').read_bytes())
     successor = profile.get('profile_version') == 2
     if successor:
@@ -157,7 +157,7 @@ def public_gate(root, development=False, approved_manifest=None):
     count=verify_manifest(paths['SHA256SUMS.txt'].read_bytes(),contents)
     for n,h in profile['vendor'].items():require(sha(contents[n])==h,'Vendor fingerprint mismatch')
     rel=root/'docs/releases'; m=strict_json((rel/'latest.json').read_bytes()); version=m['version']
-    if successor: signed_metadata(root, profile, m)
+    if successor: release_signature(root, profile, m)
     require(version==profile['approved_release'],'Release profile not approved')
     require(datetime.date.fromisoformat(m['releaseDate']).isoformat()==m['releaseDate'],'Release date')
     require(m['inventory']==profile['approved_inventory'][version],'Manifest inventory')
@@ -167,9 +167,9 @@ def public_gate(root, development=False, approved_manifest=None):
     for name,approved in profile['approved_workbooks'].items():
         data=(rel/name).read_bytes();
         if successor: require(sha(data)==approved['sha256'],'Workbook not approved by byte hash')
-        w=Workbook(data,approved,profile); w.clean(approved.get('blank_historical_roles')); calc[name]=w.calc(); require(sha(data)==approved['sha256'],'Workbook not approved by byte hash'); books[name]=data; inv[name]=w
+        w=Workbook(data,approved,profile); w.clean(approved.get('blank_historical_roles')); calc[name]=w.calc(approved.get('force_full_calc','1')); require(sha(data)==approved['sha256'],'Workbook not approved by byte hash'); books[name]=data; inv[name]=w
     for name,approved in profile['approved_distributions'].items():
-        data=(rel/name).read_bytes(); z=archive(data); require(set(z.namelist())==set(approved['members']),'Unapproved distribution contents'); verify_manifest(z.read('SHA256SUMS.txt'),{n:z.read(n) for n in z.namelist() if n!='SHA256SUMS.txt'})
+        data=(rel/name).read_bytes(); z=archive(data); require(set(z.namelist())==set(approved['members']),'Unapproved distribution contents'); verify_manifest(z.read('SHA256SUMS.txt'),{n:z.read(n) for n in z.namelist() if n not in ('SHA256SUMS.txt','SHA256SUMS.sig.json')})
         nested=[n for n in z.namelist() if n.endswith('.xlsx')]; require(len(nested)==1 and nested[0] in books and z.read(nested[0])==books[nested[0]],'Embedded workbook differs from website')
         require(sha(data)==approved['sha256'],'Unapproved distribution byte hash')
         if name==m['distribution']['file']:
@@ -180,7 +180,7 @@ def public_gate(root, development=False, approved_manifest=None):
                 else: require(z.read(a)==(rel/b).read_bytes(),'Latest distribution/website asset mismatch: '+a)
     require(m['file'] in books and sha(books[m['file']])==m['sha256'],'Manifest workbook checksum')
     if successor:
-        require(set(profile['exact_transitions'])==set(profile['approved_inventory']) and all(v in profile['approved_inventory'] for v in ('3.0.0','3.1.0','3.2.0')), 'Incomplete transition approval population')
+        require(set(profile['exact_transitions'])==set(profile['approved_inventory']) and all(v in profile['approved_inventory'] for v in ('3.0.0','3.1.0','3.2.0','3.3.0')), 'Incomplete transition approval population')
     require(m['distribution']['file'] in profile['approved_distributions'] and sha((rel/m['distribution']['file']).read_bytes())==m['distribution']['sha256'],'Manifest distribution checksum')
     current=inv[m['file']]; require(current.count()==m['inventory'],'Actual inventory mismatch')
     for name,w in inv.items():
